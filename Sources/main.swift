@@ -258,7 +258,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        for (status, title) in [("waiting", "T'esperen"), ("working", "Treballant"), ("background", "En marxa")] {
+        for (status, title) in [("waiting", "T'esperen"), ("working", "Treballant"), ("background", "En marxa"), ("done", "Acabats")] {
             let list = agents.filter { $0.status == status }
             if list.isEmpty { continue }
             menu.addItem(.sectionHeader(title: title))

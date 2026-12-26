@@ -39,6 +39,15 @@ class Projects(unittest.TestCase):
             with open(d + "/i.txt", "w") as f: f.write("notes\nles meves guies\n")
             self.assertLessEqual({"notes", "les meves guies"}, c.ignored(d + "/i.txt")); self.assertEqual(c.ignored(d + "/no.txt"), set())
 
+class Waiting(unittest.TestCase):
+    def test_needs_you(self):
+        for x in ["Fet.\n\nVols que ho pugi a GitHub?", "Ja està a punt.\n\n**Em falten dues coses teves:** la clau i el permís.\n\nMentrestant continuo.",
+                  "Two options.\n\nWhich one do you prefer?", "Necesito que me digas el nombre."]: self.assertTrue(c.question(x), x)
+    def test_only_finished(self):
+        for x in ["Fet i pujat.", "L'OTA és a prod. Prova-ho al dispositiu si vols.", "Què ha canviat?\n\nEl botó ja funciona.", "Mira https://x.cat/a?b=1", "", None,
+                  "Fet:\n\n```\nwhat?\n```", "If you want, try it on a device.", "Si vols, puc fer també la versió fosca.", "Va lent. Espero que acabi sola."]: self.assertIsNone(c.question(x), x)
+    def test_shows_the_question(self): self.assertEqual(c.question("Llarg.\n\nVols **que** segueixi?"), "Vols que segueixi?")
+
 class Terminal(unittest.TestCase):
     def test_terminal_of(self):
         rows = {9: {"pp": 8, "tty": "ttys004", "c": "claude"}, 8: {"pp": 7, "tty": "ttys004", "c": "-bash"},

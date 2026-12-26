@@ -13,6 +13,7 @@ App nativa per a Mac, amb finestra i icona a la barra de menús. Les imatges só
 
 - **Un mapa en viu.** De cada projecte surten els seus agents, què fa cadascun, i les builds, OTA i enviaments a les botigues que en surten.
 - **Clica per entrar-hi.** Obre un agent per veure'n l'historial, cada pas d'una tasca, les ordres en marxa i la cua.
+- **T'espera o ha acabat.** En groc només hi surt qui necessita alguna cosa teva: una pregunta o un permís. Qui simplement ha acabat surt com a «Acabat» i no compta a la barra de menús.
 - **Salta al terminal.** Clica un agent que t'espera, al mapa o a la barra de menús, i la seva pestanya passa al davant.
 - **Un comptador a la barra de menús** amb quants agents t'esperen.
 

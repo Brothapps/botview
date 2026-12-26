@@ -13,6 +13,7 @@ A native Mac app with a window and a menu bar icon. The interface is currently i
 
 - **A live map.** Each project branches into its agents, what each one is doing, and the builds, over-the-air updates and store submissions that come out of it.
 - **Click to dive in.** Open an agent to see its history, every step of a task, background commands and queued requests.
+- **Waiting or just finished.** Only agents that need something from you, an answer or a permission, turn yellow and count in the menu bar. The rest show as finished ("Acabat").
 - **Jump to the terminal.** Click an agent that is waiting for you, on the map or in the menu bar, and its terminal tab comes to the front.
 - **A count in the menu bar** of how many agents are waiting.
 

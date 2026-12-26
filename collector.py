@@ -30,6 +30,18 @@ def clean(s, n=400):
     s = re.sub(r"\s+", " ", SECRET.sub("•••", s)).strip()
     return s if len(s) <= n else s[: n - 1].rstrip() + "…"
 
+def bare(s): return re.sub(r"\*\*|`|^#+ ", "", s, flags=re.M)
+
+# «Et necessita» de debò: acaba amb una pregunta o diu que li falta alguna cosa teva. «Prova-ho si vols» no ho és.
+NEEDS = re.compile(r"(?i)\b(?:em falt(?:a|en)\b.{0,60}\bte(?:va|ves|us|u)\b|necessito que|espero (?:la teva|el teu)|digue'?m (?:si|quin|què|com)|"
+                   r"necesito que|dime (?:si|qué|cuál|cómo)|i need you to|waiting (?:for|on) you|let me know (?:which|if you want me|whether)|please (?:confirm|choose|provide))")
+def question(s):
+    """El tros del missatge final que demana resposta, o None si l'agent simplement ha acabat."""
+    s = re.sub(r"```[\s\S]*?(?:```|\Z)", "", str(s or "")); s = re.sub(r"\]\([^)]*\)|https?://\S+", "", s)
+    parts = [p.strip() for p in re.split(r"\n\s*\n", s) if p.strip()]
+    if parts and re.search(r"[?？]", parts[-1]): return clean(bare(parts[-1]), 260)
+    return next((clean(bare(p), 260) for p in reversed(parts[-3:]) if NEEDS.search(bare(p))), None)
+
 def ts(s):
     try: return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
     except (ValueError, AttributeError): return None
@@ -157,7 +169,7 @@ class Transcript:
         self.skip = self.offset > 0
         self.prompts, self.queue, self.open, self.jobs = [], [], {}, {}
         self.todos, self.releases, self.hits, self.count = {}, {}, [], 0
-        self.cwd = self.activity = self.said = self.summary = self.title = None
+        self.cwd = self.activity = self.said = self.ask = self.summary = self.title = None
 
     def prune(self, commands, now):
         """Treu les ordres en segon pla que ja no tenen cap procés viu."""
@@ -198,10 +210,13 @@ class Transcript:
 
     def close(self, t, said=None):
         self.busy = False
-        if said: self.said = clean(re.sub(r"\*\*|`|^#+ ", "", said, flags=re.M), 260)
         for q in self.prompts:
             if not q["end"]: q["end"] = t
-        if said and self.prompts: self.prompts[-1]["said"] = self.said
+        if said: self.say(said)
+
+    def say(self, text):
+        self.said, self.ask = clean(bare(text), 260), question(text)
+        if self.prompts: self.prompts[-1]["said"] = self.said
 
     def add_prompt(self, text, t):
         cmd = tag("command-name", text)
@@ -210,7 +225,7 @@ class Transcript:
         if not text or text[0] == "<" or text.startswith(("[Request interrupted", "[Cross-session", "Caveat:")): return
         text = clean(text)
         if any(p["text"] == text and abs(p["t"] - t) < 900 for p in self.prompts[-3:]): return
-        self.count += 1
+        self.count += 1; self.ask = None
         self.prompts = (self.prompts + [{"n": self.count, "text": text, "t": t, "end": None, "steps": [], "cnt": {}, "said": None}])[-40:]
 
     def feed(self, d):
@@ -244,8 +259,7 @@ class Transcript:
         elif k == "assistant":
             for b in (d.get("message") or {}).get("content") or []:
                 if b.get("type") == "text" and not side and b["text"].strip():
-                    self.said = clean(re.sub(r"\*\*|`|^#+ ", "", b["text"], flags=re.M), 260)
-                    if self.prompts: self.prompts[-1]["said"] = self.said
+                    self.say(b["text"])
                 elif b.get("type") == "tool_use": self.tool(b, t, side)
 
     def tool(self, b, t, side):
@@ -355,8 +369,7 @@ class Codex(Transcript):
         elif k == "AgentMessage":
             s = "\n".join(c.get("text", "") for c in i.get("content") or [] if isinstance(c, dict)).strip()
             if s:
-                self.said = clean(re.sub(r"\*\*|`", "", s), 260)
-                if self.prompts: self.prompts[-1]["said"] = self.said
+                self.say(s)
         elif k == "CommandExecution":
             c = i.get("command") or []
             cmd = c if isinstance(c, str) else c[-1] if len(c) > 1 else ""
@@ -388,7 +401,7 @@ class Whole(Transcript):
     """Converses que l'eina reescriu senceres: es tornen a llegir quan canvien."""
     def reset(self):
         self.prompts, self.releases, self.hits, self.count = [], {}, [], 0
-        self.activity = self.said = None
+        self.activity = self.said = self.ask = None
 
 class Gemini(Whole):
     tool_name = "Gemini"
@@ -415,8 +428,7 @@ class Gemini(Whole):
                 self.close(t); self.add_prompt(c, t)
             elif m.get("type") == "gemini":
                 if c.strip():
-                    self.said = clean(re.sub(r"\*\*|`", "", c), 260)
-                    if self.prompts: self.prompts[-1]["said"] = self.said
+                    self.say(c)
                 for x in m.get("toolCalls") or []:
                     a, end = x.get("args") or {}, ts(x.get("timestamp")) or t
                     self.step(str(x.get("id")), KINDS.get(x.get("name"), "tool"), tool_label(x.get("name") or "", a, x.get("displayName")), t, max(t, end),
@@ -456,8 +468,7 @@ class Opencode(Whole):
             text = "\n".join(x.get("text", "") for x in parts if x.get("type") == "text" and not x.get("synthetic"))
             if m.get("role") == "user": self.close(t); self.add_prompt(text or (m.get("summary") or {}).get("title") or "", t); continue
             if text.strip():
-                self.said = clean(re.sub(r"\*\*|`", "", text), 260)
-                if self.prompts: self.prompts[-1]["said"] = self.said
+                self.say(text)
             for x in parts:
                 if x.get("type") != "tool": continue
                 q, a = x.get("state") or {}, (x.get("state") or {}).get("input") or {}
@@ -589,7 +600,7 @@ class Collector:
         agents, tools, found = [], tool_processes(rows), []
         for sid, d in live.items():
             found.append((sid, by_sid.get(sid), {"term": terminal_of(d["pid"], rows), "tool": "Claude", "name": d.get("name"), "cwd": d.get("cwd"), "started": d["startedAt"] / 1000,
-                          "status": {"idle": "waiting", "shell": "background"}.get(d.get("status"), "working"),
+                          "status": {"idle": "done", "shell": "background", "waiting": "waiting"}.get(d.get("status"), "working"), "asks": d.get("status") == "waiting" and str(d.get("waitingFor") or "").strip(),
                           "since": (d.get("statusUpdatedAt") or d["startedAt"]) / 1000}))
         self.codex_names(now)
         hosts, closed = {c.tool_name: tools.get(b, []) for c, _, b in SOURCES}, []
@@ -599,7 +610,7 @@ class Collector:
             on = bool(up) and quiet < 3 * 3600 and t.touched > now - max(rows[p]["age"] for p in up)
             name = self.names.get(getattr(t, "full", "")) or t.title or t.prompts[-1]["text"]
             m = {"tool": t.tool_name, "name": name, "cwd": t.cwd, "started": t.born or t.prompts[0]["t"], "since": t.touched,
-                 "status": ("working" if t.busy and quiet < 2700 else "waiting") if on else "closed"}
+                 "status": ("working" if t.busy and quiet < 2700 else "done") if on else "closed"}
             if m["status"] == "working": m["since"] = t.prompts[-1]["t"]
             if on and len({rows[p]["tty"] for p in up}) == 1: m["term"] = terminal_of(up[0], rows)  # amb més d'un obert no se sap quin és
             (found if on else closed).append((t.sid, t, m))
@@ -614,6 +625,7 @@ class Collector:
             home = project_of_dir(d["cwd"])
             proj = home
             if t and t.hits: proj = max(set(t.hits), key=lambda p: (t.hits.count(p), p == home))
+            if t and t.ask and d["status"] in ("done", "background"): d["status"] = "waiting"
             st, off = d["status"], d["status"] == "closed"
             a = {"id": sid[:8], "tool": d["tool"], "name": clean(d["name"] or "Sense nom", 80), "project": proj, "status": st,
                  "since": d["since"], "started": d["started"], "term": d.get("term"),
@@ -629,7 +641,8 @@ class Collector:
                 a["steps"] = [{"text": x["text"], "s": x["s"]} for x in t.todos.values() if x["s"] != "deleted"][-12:]
                 a["jobs"] = [{k: j[k] for k in ("text", "t", "kind")} for j in sorted(t.jobs.values(), key=lambda j: j["t"])[-6:]]
                 a["now"] = t.activity if st in ("working", "background") else None
-                a["said"] = t.said or t.summary
+                a["said"] = (t.ask if st == "waiting" else None) or t.said or t.summary
+            if d.get("asks"): a["said"] = "Et demana permís per continuar" if "permission" in d["asks"] else "T'ha obert una pregunta al terminal"
             agents.append(a)
         agents.sort(key=lambda a: a["started"])
         project_of = {a["id"]: a["project"] for a in agents}
