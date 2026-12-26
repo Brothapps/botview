@@ -280,7 +280,7 @@ const mac=window.webkit?.messageHandlers?.agents;
 if(mac){window.agentsData=s=>{ask();got(s,'aquest Mac')};window.agentsError=m=>ask("El recol·lector s'ha aturat. "+m,'Torna-ho a provar',()=>mac.postMessage('restart'));mac.postMessage('ready')}
 else (async()=>{
   if(['127.0.0.1','localhost'].includes(location.hostname)){
-    const es=new EventSource('/events');es.onmessage=e=>{ask();got(JSON.parse(e.data),'aquest Mac')};es.onerror=()=>ask("El recol·lector no respon. Engega'l amb: python3 ~/apps/orama/botview/collector.py");return}
+    const es=new EventSource('/events');es.onmessage=e=>{ask();got(JSON.parse(e.data),'aquest Mac')};es.onerror=()=>ask("El recol·lector no respon. Engega'l amb: python3 collector.py --serve");return}
   const wait=setTimeout(()=>{if(!snap)$('none').textContent='Encara no ha arribat cap dada.'},10000);
   const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
   const dbp=use('db'),d=await use('desktop'),db=await dbp;

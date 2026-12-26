@@ -33,6 +33,12 @@ class Releases(unittest.TestCase):
         s = c.clean("token=abc123 i eyJhbGciOiJIUzI1NiIsInR5cCI6 i a1B2c3D4e5F6a1B2c3D4e5F6a1B2c3D4e5F6")
         for x in ("abc123", "eyJ", "a1B2"): self.assertNotIn(x, s)
 
+class Projects(unittest.TestCase):
+    def test_ignored(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(d + "/i.txt", "w") as f: f.write("notes\nles meves guies\n")
+            self.assertLessEqual({"notes", "les meves guies"}, c.ignored(d + "/i.txt")); self.assertEqual(c.ignored(d + "/no.txt"), set())
+
 class Terminal(unittest.TestCase):
     def test_terminal_of(self):
         rows = {9: {"pp": 8, "tty": "ttys004", "c": "claude"}, 8: {"pp": 7, "tty": "ttys004", "c": "-bash"},

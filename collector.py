@@ -16,6 +16,7 @@ CLAUDE = os.path.join(HOME, ".claude")
 HERE = os.path.dirname(os.path.abspath(__file__))
 SUPPORT = os.path.join(HOME, "Library", "Application Support", "Botview")
 HISTORY = os.path.join(SUPPORT, "releases.json")
+IGNORE = os.path.join(SUPPORT, "ignore.txt")  # carpetes de ~/apps que no són projectes, una per línia; opcional
 DEVICES = os.path.join(APPS, ".device-broker", "state.json")  # torns dels telèfons de prova; opcional
 TICK, DAYS, RECENT, TAIL, PORT = 3, 3, 7, 25_000_000, 4777
 
@@ -35,10 +36,15 @@ def ts(s):
 
 # ---------- projectes ----------
 _projects = (0, set())
+def ignored(path=IGNORE):
+    try: return set(Path(path).read_text().split("\n"))
+    except OSError: return set()
+
 def projects():
     global _projects
     if time.time() - _projects[0] > 60:
-        try: _projects = (time.time(), {e.name for e in os.scandir(APPS) if e.is_dir() and e.name[0] != "." and e.name != "apps-automation-guide"})
+        skip = ignored()
+        try: _projects = (time.time(), {e.name for e in os.scandir(APPS) if e.is_dir() and e.name[0] != "." and e.name not in skip})
         except OSError: pass
     return _projects[1]
 
