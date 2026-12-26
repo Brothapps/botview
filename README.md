@@ -56,11 +56,11 @@ Then drag `dist/Botview.app` to Applications.
 
 The app is signed locally, so macOS may ask for the terminal permission again after each build.
 
-## Test phones (optional)
+## Test phones and simulators (optional)
 
 <p align="center"><img src="assets/phone.png" width="800" alt="Turn, queue and performance charts of a shared test phone"></p>
 
-If several agents share real phones, Botview can show who has each one, the queue, temperature, frame rate, CPU and memory. It reads them from `~/apps/.device-broker/state.json`, written by a separate service that is not published yet. Without that file, nothing is shown.
+If several agents share real phones, Botview can show who has each one, the queue, temperature, frame rate, CPU and memory. Shared iPhone simulators and Android emulators appear next to them, with their turn and queue. It reads them from `~/apps/.device-broker/state.json`, written by a separate service that is not published yet. Without that file, nothing is shown.
 
 ## Limits
 

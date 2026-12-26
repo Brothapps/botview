@@ -51,7 +51,8 @@ class Devices(unittest.TestCase):
         s = {"updated": 100, "events": [{"at": 1, "dev": "s9", "text": "hola"}], "stats": {"Pau": {"s9": {"turns": 1}}}, "devices": {"s9": {
             "name": "Galaxy S9", "online": True, "temp": 30, "hist": [], "perfHist": [[n, n] for n in range(200)],
             "lease": {"who": "Nom vell", "sid": "aaaaaaaa-1", "task": "token=abc123", "since": 1, "until": 9},
-            "queue": [{"who": "Berta", "task": "t", "min": 5, "asked": 2}, {"who": "Algú", "task": "t", "min": 5, "asked": 3}]}}}
+            "queue": [{"who": "Berta", "task": "t", "min": 5, "asked": 2}, {"who": "Algú", "task": "t", "min": 5, "asked": 3}]}},
+            "sims": {"ios-sim": {"name": "Simulador d'iPhone", "up": False, "udid": "secret", "queue": [], "lease": {"who": "Berta", "task": "token=abc123", "since": 1, "until": 9, "ready": False}}}}
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "s.json"); self.assertIsNone(c.devices([], p))
             open(p, "w").write("{}"); self.assertIsNone(c.devices([], p))
@@ -59,6 +60,7 @@ class Devices(unittest.TestCase):
         x = r["list"][0]
         self.assertEqual([x["lease"]["aid"]] + [q["aid"] for q in x["queue"]], ["aaaaaaaa", "bbbbbbbb", None])
         self.assertNotIn("abc123", x["lease"]["task"]); self.assertLessEqual(len(x["perf"]), 90); self.assertEqual(x["perf"][-1], [199, 199])
+        y = r["list"][1]; self.assertEqual((y["id"], y["sim"], y["lease"]["aid"], y["lease"]["ready"]), ("ios-sim", True, "bbbbbbbb", False)); self.assertNotIn("abc123", str(y)); self.assertNotIn("secret", str(y))
 
 class Conversation(unittest.TestCase):
     def test_flow(self):

@@ -730,8 +730,14 @@ def devices(agents, path=DEVICES, points=90):
                 "id": k, "lease": L and who(L) | {"since": L["since"], "until": L["until"], "paused": int(L.get("noPerf") or 0)},
                 "queue": [who(q) | {"min": q["min"], "asked": q["asked"]} for q in d["queue"]],
                 "perf": thin(d.get("perfHist") or []), "temps": thin(d.get("hist") or [])})
+        for k, d in (s.get("sims") or {}).items():  # simuladors: sense temperatura, bateria ni rendiment
+            L = d.get("lease")
+            out.append({"id": k, "name": d["name"], "sim": True, "online": True, "up": bool(d.get("up")), "error": clean(d.get("error") or "", 160), "temp": None, "battery": None,
+                "cooling": False, "external": None, "app": None, "perf": [], "temps": [],
+                "lease": L and who(L) | {"since": L["since"], "until": L["until"], "ready": bool(L.get("ready")), "paused": 0},
+                "queue": [who(q) | {"min": q["min"], "asked": q["asked"]} for q in d["queue"]]})
         return {"at": s["updated"], "limits": s.get("limits") or {"hot": 40, "cool": 36, "critical": 43}, "list": out,
-                "events": [{"at": e["at"], "dev": e["dev"], "text": clean(e["text"], 200)} for e in s["events"][:10]],
+                "events": [{"at": e["at"], "dev": e["dev"], "text": clean(e["text"], 200)} for e in s["events"][:20]],
                 "stats": [{"who": clean(w, 80), "dev": k} | x for w, ds in (s.get("stats") or {}).items() for k, x in ds.items()][:40],
                 "since": s.get("statsSince"), "mac": s.get("mac"), "macHist": thin(s.get("macHist") or [])}
     except (OSError, ValueError, KeyError, TypeError, AttributeError): return None

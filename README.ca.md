@@ -56,11 +56,11 @@ Després, arrossega `dist/Botview.app` a Aplicacions.
 
 L'app se signa al teu Mac, i per això macOS pot tornar a demanar el permís del terminal després de cada compilació.
 
-## Telèfons de prova (opcional)
+## Telèfons i simuladors de prova (opcional)
 
 <p align="center"><img src="assets/phone.png" width="800" alt="Torn, cua i gràfics de rendiment d'un telèfon de prova compartit"></p>
 
-Si uns quants agents comparteixen telèfons de debò, Botview pot mostrar qui té cadascun, la cua, la temperatura, els FPS, la CPU i la RAM. Ho llegeix de `~/apps/.device-broker/state.json`, que escriu un servei a part, encara no publicat. Sense aquest fitxer no es mostra res.
+Si uns quants agents comparteixen telèfons de debò, Botview pot mostrar qui té cadascun, la cua, la temperatura, els FPS, la CPU i la RAM. Els simuladors d'iPhone i els emuladors d'Android compartits surten al costat, amb el torn i la cua. Ho llegeix de `~/apps/.device-broker/state.json`, que escriu un servei a part, encara no publicat. Sense aquest fitxer no es mostra res.
 
 ## Límits
 
