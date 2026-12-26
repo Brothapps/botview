@@ -1,0 +1,95 @@
+<p align="center"><img src="assets/icon.png" width="160" alt="Botview"></p>
+<h1 align="center">Botview</h1>
+<p align="center">Mira què fan ara mateix els teus agents de programació<br>i salta al que t'espera.</p>
+<p align="center"><a href="README.md">English</a></p>
+
+<p align="center"><img src="assets/map.png" width="900" alt="Mapa de projectes, agents, passos, builds i telèfons de prova"></p>
+
+App nativa per a Mac, amb finestra i icona a la barra de menús. Les imatges són amb dades inventades.
+
+## Què fa
+
+- **Un mapa en viu.** De cada projecte surten els seus agents, què fa cadascun, i les builds, OTA i enviaments a les botigues que en surten.
+- **Clica per entrar-hi.** Obre un agent per veure'n l'historial, cada pas d'una tasca, les ordres en marxa i la cua.
+- **Salta al terminal.** Clica un agent que t'espera, al mapa o a la barra de menús, i la seva pestanya passa al davant.
+- **Un comptador a la barra de menús** amb quants agents t'esperen.
+
+## Quins agents llegeix
+
+| Eina | Què es veu |
+|---|---|
+| Claude Code | Tot, inclosa la cua |
+| Codex, Gemini, opencode | Tasques, passos, historial i publicacions |
+| Cursor, Copilot, Aider, Amp, Droid, Goose, Qwen, Kimi | Només si són oberts |
+
+Gemini i opencode només s'han provat amb fitxers d'exemple.
+
+## Quins terminals coneix
+
+| Terminal | Què passa quan cliques |
+|---|---|
+| Terminal | Va a la pestanya exacta |
+| iTerm2 | Va a la pestanya exacta (encara sense provar) |
+| Altres | Porta l'app al davant, sense triar la pestanya |
+
+El primer cop, macOS et demanarà si Botview pot controlar el terminal. Només ho fa servir per canviar de pestanya.
+
+## Privacitat
+
+No surt res del teu Mac: Botview no es connecta a internet. Llegeix els historials que les eines ja desen al disc i la llista de processos, i no atura mai res.
+
+Les contrasenyes i claus que reconeix es tapen, però el mapa mostra text de les teves converses. Vigila amb les captures.
+
+Desa la llista de publicacions a `~/Library/Application Support/Botview`.
+
+## Instal·lar
+
+Encara no hi ha cap descàrrega: te la compiles tu, amb una sola ordre. Cal un Mac amb Apple Silicon i macOS 15 o posterior, les eines de Swift (`xcode-select --install`) i Python 3. El primer cop també cal internet, per a PyInstaller i la lletra Outfit.
+
+```bash
+git clone https://github.com/Brothapps/botview.git
+cd botview
+./build.sh          # crea dist/Botview.app
+```
+
+Després, arrossega `dist/Botview.app` a Aplicacions.
+
+L'app se signa al teu Mac, i per això macOS pot tornar a demanar el permís del terminal després de cada compilació.
+
+## Telèfons de prova (opcional)
+
+<p align="center"><img src="assets/phone.png" width="800" alt="Torn, cua i gràfics de rendiment d'un telèfon de prova compartit"></p>
+
+Si uns quants agents comparteixen telèfons de debò, Botview pot mostrar qui té cadascun, la cua, la temperatura, els FPS, la CPU i la RAM. Ho llegeix de `~/apps/.device-broker/state.json`, que escriu un servei a part, encara no publicat. Sense aquest fitxer no es mostra res.
+
+## Límits
+
+- Els projectes es reconeixen a `~/apps/<nom>`. Fora d'aquí, fa servir el nom de la carpeta de la sessió.
+- Que una sessió de Codex, Gemini o opencode sigui activa es dedueix del procés obert i l'activitat recent.
+- «Sense confirmar» vol dir que l'ordre ha acabat sense dir clarament si ha anat bé.
+
+## Desenvolupament
+
+```bash
+python3 Tests/test_collector.py && python3 Tests/test_agents.py
+python3 collector.py --serve      # el mapa al navegador, a http://127.0.0.1:4777
+```
+
+- `collector.py`: llegeix els agents i escriu JSON. Només amb la biblioteca estàndard.
+- `index.html`: tot el mapa, en un sol fitxer.
+- `Sources/main.swift`: finestra, barra de menús i canvi de pestanya.
+
+## Altres apps de la família
+
+- [Panorama](https://github.com/Brothapps/panorama): el teu disc com un món que pots sobrevolar
+- [Cosmorama](https://github.com/Brothapps/cosmorama): allibera el que deixen les eines de desenvolupament
+- [Diorama](https://github.com/Brothapps/diorama): l'Escriptori net amb un clic
+- [Sonorama](https://github.com/Brothapps/sonorama): el volum de cada app per separat
+
+## Col·laborar
+
+S'accepten incidències i pull requests.
+
+## Llicència
+
+[MIT](LICENSE)

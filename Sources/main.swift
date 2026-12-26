@@ -1,0 +1,317 @@
+// Botview: finestra amb el diagrama, icona a la barra de menús i el recol·lector com a procés fill.
+import AppKit
+import ServiceManagement
+import WebKit
+
+struct Agent: Decodable { let id: String; let tool: String; let name: String; let project: String?; let status: String; let term: Tab? }
+struct Tab: Decodable { let tty: String; let app: String }
+struct Snapshot: Decodable { let agents: [Agent] }
+
+/// Executa el recol·lector i entrega cada línia de JSON.
+final class Collector {
+    var onLine: ((Data) -> Void)?
+    var onStop: ((String) -> Void)?
+    private var process: Process?
+    private var buffer = Data()
+
+    func start() {
+        stop()
+        let p = Process(), out = Pipe(), err = Pipe()
+        let folder = Bundle.main.resourceURL!.appendingPathComponent("collector")
+        p.executableURL = folder.appendingPathComponent("collector")
+        p.arguments = ["--stream"]
+        p.standardOutput = out
+        p.standardError = err
+        p.standardInput = FileHandle.nullDevice
+        out.fileHandleForReading.readabilityHandler = { [weak self] h in
+            let d = h.availableData
+            if d.isEmpty { h.readabilityHandler = nil; return }
+            DispatchQueue.main.async { if self?.process === p { self?.receive(d) } }
+        }
+        p.terminationHandler = { [weak self] p in
+            let text = String(decoding: err.fileHandleForReading.availableData.suffix(300), as: UTF8.self)
+            DispatchQueue.main.async {
+                guard self?.process === p else { return }
+                self?.process = nil
+                self?.onStop?(text)
+            }
+        }
+        process = p
+        do { try p.run() } catch { process = nil; onStop?(error.localizedDescription) }
+    }
+
+    func stop() {
+        let p = process
+        process = nil
+        buffer.removeAll()
+        if p?.isRunning == true { p?.terminate() }
+    }
+
+    private func receive(_ d: Data) {
+        buffer.append(d)
+        // només interessa l'última foto completa
+        guard let end = buffer.lastIndex(of: 10) else { return }
+        let lines = buffer[..<end].split(separator: 10)
+        buffer = Data(buffer[buffer.index(after: end)...])
+        if let last = lines.last { onLine?(Data(last)) }
+    }
+}
+
+/// Porta al davant la pestanya de terminal on corre un agent.
+enum Focus {
+    /// Troba la pestanya pel seu tty. El tty arriba com a argument, mai dins del codi.
+    private static let scripts = [
+        "Terminal": """
+        on run a
+          tell application "Terminal"
+            repeat with w in windows
+              repeat with t in tabs of w
+                if tty of t is item 1 of a then
+                  if miniaturized of w then set miniaturized of w to false
+                  set selected of t to true
+                  set index of w to 1
+                  activate
+                  return "ok"
+                end if
+              end repeat
+            end repeat
+          end tell
+        end run
+        """,
+        "iTerm": """
+        on run a
+          tell application "iTerm"
+            repeat with w in windows
+              repeat with t in tabs of w
+                repeat with s in sessions of t
+                  if tty of s is item 1 of a then
+                    select w
+                    select t
+                    select s
+                    activate
+                    return "ok"
+                  end if
+                end repeat
+              end repeat
+            end repeat
+          end tell
+        end run
+        """,
+    ]
+
+    static func go(_ tab: Tab) {
+        guard tab.tty.range(of: "^ttys[0-9]+$", options: .regularExpression) != nil else { return }
+        let key = tab.app.hasPrefix("iTerm") ? "iTerm" : tab.app
+        guard let script = scripts[key] else {
+            // els altres terminals no deixen triar pestanya: almenys, l'app al davant
+            let app = NSWorkspace.shared.runningApplications.first { $0.bundleURL?.deletingPathExtension().lastPathComponent == tab.app }
+            if app?.activate() != true { tell("No s'ha pogut obrir \(tab.app).", "") }
+            return
+        }
+        // en segon pla: el primer cop, macOS demana permís i osascript s'espera a la resposta
+        DispatchQueue.global(qos: .userInitiated).async {
+            let p = Process(), out = Pipe()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            p.arguments = ["-e", script, "/dev/" + tab.tty]
+            p.standardOutput = out
+            p.standardError = out
+            do { try p.run() } catch { return DispatchQueue.main.async { tell("No s'ha pogut anar al terminal.", error.localizedDescription) } }
+            let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            p.waitUntilExit()
+            if text.hasPrefix("ok") { return }
+            DispatchQueue.main.async {
+                if text.contains("-1743") { denied(tab.app) } else { tell("No s'ha trobat aquesta pestanya.", p.terminationStatus == 0 ? "Potser s'acaba de tancar." : text) }
+            }
+        }
+    }
+
+    private static func tell(_ title: String, _ text: String) {
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = text
+        a.runModal()
+    }
+
+    private static func denied(_ app: String) {
+        let a = NSAlert()
+        a.messageText = "Botview no té permís per canviar de pestanya."
+        a.informativeText = "Activa \(app) a Privacitat i seguretat, Automatització, Botview."
+        a.addButton(withTitle: "Obre els permisos")
+        a.addButton(withTitle: "Ara no")
+        if a.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!) }
+    }
+}
+
+final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate, WKScriptMessageHandler, WKNavigationDelegate {
+    private let collector = Collector()
+    private var window: NSWindow!
+    private var web: WKWebView!
+    private var item: NSStatusItem!
+    private var agents: [Agent] = []
+    private var last: String?
+    private var ready = false
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        buildMenu()
+        let config = WKWebViewConfiguration()
+        config.userContentController.add(self, name: "agents")
+        web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = self
+        let page = Bundle.main.url(forResource: "index", withExtension: "html")!
+        web.loadFileURL(page, allowingReadAccessTo: page)
+
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.title = "Botview"
+        window.contentView = web
+        window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: 420, height: 480)
+        window.delegate = self
+        window.center()
+        window.setFrameAutosaveName("main")
+        if !CommandLine.arguments.contains("--background") { show() }
+
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.image = NSImage(systemSymbolName: "point.3.connected.trianglepath.dotted", accessibilityDescription: "Botview")
+        item.button?.imagePosition = .imageLeading
+        let menu = NSMenu()
+        menu.delegate = self
+        item.menu = menu
+
+        collector.onLine = { [weak self] d in self?.receive(d) }
+        collector.onStop = { [weak self] m in self?.call("agentsError", m) }
+        collector.start()
+    }
+
+    /// Prova: --snapshot <fitxer.png> desa què es veu a la finestra quan arriben dades, i surt.
+    private lazy var snapshotFile: URL? = {
+        let a = CommandLine.arguments
+        guard let i = a.firstIndex(of: "--snapshot"), i + 1 < a.count else { return nil }
+        return URL(fileURLWithPath: a[i + 1])
+    }()
+
+    private func snapshotIfAsked() {
+        guard ready, last != nil, let file = snapshotFile else { return }
+        snapshotFile = nil
+        window.orderBack(nil) // una finestra que no s'ha mostrat mai no es dibuixa
+        push()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
+            web.takeSnapshot(with: nil) { image, error in
+                if let t = image?.tiffRepresentation { try? NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:])?.write(to: file) }
+                print("agents: \(self.agents.count), error: \(String(describing: error))")
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    func applicationWillTerminate(_ n: Notification) { collector.stop() }
+    func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { show(); return true }
+
+    @objc private func show() {
+        push()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: dades
+
+    private func receive(_ d: Data) {
+        last = String(decoding: d, as: UTF8.self)
+        agents = (try? JSONDecoder().decode(Snapshot.self, from: d))?.agents ?? agents
+        let waiting = agents.filter { $0.status == "waiting" }.count
+        item.button?.title = waiting > 0 ? " \(waiting)" : ""
+        if window.isVisible { push() }
+        snapshotIfAsked()
+    }
+
+    private func push() {
+        guard ready, let last else { return }
+        web.callAsyncJavaScript("window.agentsData(JSON.parse(s))", arguments: ["s": last], in: nil, in: .page)
+    }
+
+    private func call(_ f: String, _ text: String) {
+        guard ready else { return }
+        web.callAsyncJavaScript("window.\(f)(s)", arguments: ["s": text], in: nil, in: .page)
+    }
+
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        switch m.body as? String {
+        case "ready": ready = true; push(); snapshotIfAsked()
+        case "restart": collector.start()
+        case let s? where s.hasPrefix("focus:"): // la pàgina només diu quin agent; la pestanya surt de les dades del recol·lector
+            if let t = agents.first(where: { $0.id == s.dropFirst(6) })?.term { Focus.go(t) }
+        default: break
+        }
+    }
+
+    /// La finestra només mostra la pàgina de l'app; els enllaços s'obren al navegador.
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let u = a.request.url, u.scheme != "file" else { return decisionHandler(.allow) }
+        if u.scheme == "https", a.navigationType == .linkActivated { NSWorkspace.shared.open(u) }
+        decisionHandler(.cancel)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { ready = false; w.reload() }
+
+    // MARK: menús
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        for (status, title) in [("waiting", "T'esperen"), ("working", "Treballant"), ("background", "En marxa")] {
+            let list = agents.filter { $0.status == status }
+            if list.isEmpty { continue }
+            menu.addItem(.sectionHeader(title: title))
+            for a in list {
+                let i = NSMenuItem(title: a.name, action: #selector(open(_:)), keyEquivalent: "")
+                i.subtitle = "\(a.tool), \(a.project ?? "sense projecte")"
+                i.representedObject = a.id
+                i.target = self
+                menu.addItem(i)
+            }
+        }
+        if menu.items.isEmpty { menu.addItem(withTitle: "Cap agent obert", action: nil, keyEquivalent: "") }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Obre el mapa", action: #selector(show), keyEquivalent: "").target = self
+        let login = menu.addItem(withTitle: "Obre en iniciar sessió", action: #selector(toggleLogin), keyEquivalent: "")
+        login.target = self
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(withTitle: "Surt", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+    }
+
+    @objc private func open(_ i: NSMenuItem) {
+        if let a = agents.first(where: { $0.id == i.representedObject as? String }), a.status == "waiting", let t = a.term { return Focus.go(t) }
+        show()
+        guard ready, let id = i.representedObject as? String else { return }
+        web.callAsyncJavaScript("location.hash = '#a-' + id", arguments: ["id": id], in: nil, in: .page)
+    }
+
+    @objc private func toggleLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
+        } catch { NSAlert(error: error).runModal() }
+    }
+
+    private func buildMenu() {
+        let main = NSMenu()
+        func add(_ title: String, _ items: [NSMenuItem]) {
+            let top = NSMenuItem(), m = NSMenu(title: title)
+            items.forEach(m.addItem)
+            top.submenu = m
+            main.addItem(top)
+        }
+        func item(_ t: String, _ s: Selector, _ k: String) -> NSMenuItem { NSMenuItem(title: t, action: s, keyEquivalent: k) }
+        add("Botview", [item("Quant a Botview", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), .separator(),
+                              item("Amaga", #selector(NSApplication.hide(_:)), "h"), item("Surt", #selector(NSApplication.terminate(_:)), "q")])
+        add("Edició", [item("Copia", #selector(NSText.copy(_:)), "c"), item("Selecciona-ho tot", #selector(NSText.selectAll(_:)), "a")])
+        add("Finestra", [item("Tanca", #selector(NSWindow.performClose(_:)), "w"), item("Minimitza", #selector(NSWindow.performMiniaturize(_:)), "m"),
+                         item("Pantalla completa", #selector(NSWindow.toggleFullScreen(_:)), "f")])
+        NSApp.mainMenu = main
+    }
+}
+
+let app = NSApplication.shared
+let delegate = App()
+app.delegate = delegate
+app.setActivationPolicy(.regular)
+app.run()

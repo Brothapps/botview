@@ -1,0 +1,95 @@
+import os, sys
+import json, os, tempfile, unittest
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import collector as c
+
+class Releases(unittest.TestCase):
+    def check(self, cmd, want): self.assertEqual(c.releases_in(cmd), want, cmd)
+    def test_real(self):
+        self.check("cd ~/apps/x && nice scripts/publish-update.sh prod --yes > $S/o.log 2>&1; echo $?", [("ota", "all")])
+        self.check("if bash scripts/publish-update.sh prod --yes > a; then echo ok; fi", [("ota", "all")])
+        self.check("eas submit -p ios --path $S/a.ipa 2>&1 | grep x", [("store", "ios")])
+        self.check("npx eas-cli@latest build --platform android --local", [("build", "android")])
+        self.check("nice xcodebuild -workspace *.xcworkspace -scheme A archive", [("build", "ios")])
+        self.check("cd android && ./gradlew bundleRelease", [("build", "android")])
+        self.check("A=1 LC_ALL=en_US.UTF-8 fastlane supply --package_name x", [("store", "android")])
+        self.check("xcrun altool --upload-app -f a.ipa", [("store", "ios")])
+    def test_mentions(self):
+        for s in ["cat scripts/publish-update.sh", "ps -axo command | grep -E 'eas build|altool'", "ls fastlane/metadata", "which fastlane",
+                  "cat > a.py <<'E'\nxcodebuild archive\nE\nls", "eas build:list -p ios", "xcodebuild -list", "xcodebuild test-without-building", "git log # x"]:
+            self.check(s, [])
+    def test_outcome(self):
+        self.assertEqual(c.outcome("build", "** ARCHIVE SUCCEEDED **"), "ok")
+        self.assertEqual(c.outcome("build", "BUILD FAILED"), "fail")
+        self.assertEqual(c.outcome("ota", "hola"), "done")
+        self.assertEqual(c.outcome("build", "BUILD SUCCESSFUL", True), "fail")
+        self.assertEqual(c.outcome("store", "BUILD SUCCEEDED"), "done")
+        self.assertEqual(c.outcome("store", "x", True, alone=False), "done")
+    def test_chain(self):
+        g = [{"kind": k, "platform": p} for k, p in (("build", "ios"), ("store", "ios"), ("build", "android"))]
+        self.assertEqual(c.chain(g, [("build", "ios")]), ["running", "planned", "planned"])
+        self.assertEqual(c.chain(g, [("store", "ios")]), ["done", "running", "planned"])
+    def test_secrets(self):
+        s = c.clean("token=abc123 i eyJhbGciOiJIUzI1NiIsInR5cCI6 i a1B2c3D4e5F6a1B2c3D4e5F6a1B2c3D4e5F6")
+        for x in ("abc123", "eyJ", "a1B2"): self.assertNotIn(x, s)
+
+class Terminal(unittest.TestCase):
+    def test_terminal_of(self):
+        rows = {9: {"pp": 8, "tty": "ttys004", "c": "claude"}, 8: {"pp": 7, "tty": "ttys004", "c": "-bash"},
+                7: {"pp": 1, "tty": "??", "c": "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"},
+                5: {"pp": 4, "tty": "ttys001", "c": "claude"}, 4: {"pp": 1, "tty": "??", "c": "/Applications/Visual Studio Code.app/Contents/MacOS/Electron ."},
+                3: {"pp": 7, "tty": "??", "c": "claude"}, 2: {"pp": 2, "tty": "ttys002", "c": "claude"}}
+        self.assertEqual(c.terminal_of(9, rows), {"tty": "ttys004", "app": "Terminal"})
+        self.assertEqual(c.terminal_of(5, rows), {"tty": "ttys001", "app": "Visual Studio Code"})
+        for pid in (3, 2, 99): self.assertIsNone(c.terminal_of(pid, rows))
+    def test_read_ps(self):
+        me = c.read_ps()[os.getpid()]
+        self.assertIn("ython", me["c"]); self.assertIn("tty", me)
+
+class Devices(unittest.TestCase):
+    def test_devices(self):
+        s = {"updated": 100, "events": [{"at": 1, "dev": "s9", "text": "hola"}], "stats": {"Pau": {"s9": {"turns": 1}}}, "devices": {"s9": {
+            "name": "Galaxy S9", "online": True, "temp": 30, "hist": [], "perfHist": [[n, n] for n in range(200)],
+            "lease": {"who": "Nom vell", "sid": "aaaaaaaa-1", "task": "token=abc123", "since": 1, "until": 9},
+            "queue": [{"who": "Berta", "task": "t", "min": 5, "asked": 2}, {"who": "Algú", "task": "t", "min": 5, "asked": 3}]}}}
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "s.json"); self.assertIsNone(c.devices([], p))
+            open(p, "w").write("{}"); self.assertIsNone(c.devices([], p))
+            json.dump(s, open(p, "w")); r = c.devices([{"id": "aaaaaaaa", "name": "Anna"}, {"id": "bbbbbbbb", "name": "Berta"}], p)
+        x = r["list"][0]
+        self.assertEqual([x["lease"]["aid"]] + [q["aid"] for q in x["queue"]], ["aaaaaaaa", "bbbbbbbb", None])
+        self.assertNotIn("abc123", x["lease"]["task"]); self.assertLessEqual(len(x["perf"]), 90); self.assertEqual(x["perf"][-1], [199, 199])
+
+class Conversation(unittest.TestCase):
+    def test_flow(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "s.jsonl")
+            T = "2026-12-26T10:00:0%dZ"
+            def w(*xs):
+                with open(p, "a") as f:
+                    for x in xs: f.write(json.dumps(x, separators=(",", ":")) + "\n")
+            w({"type": "user", "timestamp": T % 0, "origin": {"kind": "human"}, "message": {"content": "primera"}},
+              {"type": "assistant", "timestamp": T % 1, "message": {"content": [{"type": "tool_use", "id": "u1", "name": "Bash",
+               "input": {"command": "eas build -p ios", "description": "Fa el build", "run_in_background": True}}]}},
+              {"type": "user", "timestamp": T % 2, "message": {"content": [{"type": "tool_result", "tool_use_id": "u1", "content": "Command running in background with ID: b1"}]}},
+              {"type": "queue-operation", "operation": "enqueue", "timestamp": T % 3, "content": "segona"})
+            t = c.Transcript(p); t.poll()
+            self.assertEqual([x["text"] for x in t.prompts], ["primera"])
+            self.assertEqual(t.queue[0][0], "segona")
+            step = t.prompts[0]["steps"][0]
+            self.assertEqual((step["k"], step["text"], bool(step["end"])), ("pub", "Fa el build", True))
+            self.assertEqual(next(iter(t.releases.values()))["task"], t.prompts[0]["n"])
+            self.assertEqual([r["status"] for r in t.releases.values()], ["running"]); self.assertIn("u1", t.jobs)
+            w({"type": "system", "subtype": "turn_duration", "timestamp": T % 4},
+              {"type": "queue-operation", "operation": "enqueue", "timestamp": T % 5, "content":
+               "<task-notification><tool-use-id>u1</tool-use-id><status>completed</status><summary>Build successfully finished</summary></task-notification>"},
+              {"type": "queue-operation", "operation": "dequeue", "timestamp": T % 6})
+            t.poll()
+            self.assertTrue(t.prompts[0]["end"]); self.assertFalse(t.jobs)
+            self.assertEqual([r["status"] for r in t.releases.values()], ["ok"])
+            self.assertEqual(len(t.queue), 1)
+            t.jobs["x"] = {"kind": "ordre", "t": 0, "probe": ["scripts/build.sh"]}
+            t.prune(["bash scripts/build.sh"], 100); self.assertIn("x", t.jobs)
+            t.prune(["altra cosa"], 100); self.assertNotIn("x", t.jobs)
+
+if __name__ == "__main__": unittest.main()
