@@ -4,6 +4,7 @@ import hashlib, json, os, tempfile, unittest
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import collector as c
+c.LANG = "ca"
 
 def write(path, *rows):
     os.makedirs(os.path.dirname(path), exist_ok=True)

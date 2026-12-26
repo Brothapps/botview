@@ -2,6 +2,7 @@ import os, sys
 import json, os, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import collector as c
+c.LANG = "ca"
 
 class Releases(unittest.TestCase):
     def check(self, cmd, want): self.assertEqual(c.releases_in(cmd), want, cmd)
@@ -42,10 +43,16 @@ class Projects(unittest.TestCase):
 class Waiting(unittest.TestCase):
     def test_needs_you(self):
         for x in ["Fet.\n\nVols que ho pugi a GitHub?", "Ja està a punt.\n\n**Em falten dues coses teves:** la clau i el permís.\n\nMentrestant continuo.",
-                  "Two options.\n\nWhich one do you prefer?", "Necesito que me digas el nombre."]: self.assertTrue(c.question(x), x)
+                  "Two options.\n\nWhich one do you prefer?", "Necesito que me digas el nombre.",
+                  "C'est prêt.\n\nVoulez-vous que je le publie ?", "J’ai besoin de votre clé.", "Il me manque deux choses de votre part : la clé et l'accès.\n\nJe continue.", "Dites-moi quelle version garder.", "Veuillez confirmer le nom.", "J'attends votre réponse.",
+                  "Fertig.\n\nSoll ich es hochladen?", "Ich brauche noch deinen Schlüssel.", "Mir fehlen zwei Dinge von dir: Schlüssel und Freigabe.", "Sag mir, welche Farbe du willst.", "Gib mir Bescheid, ob ich weitermachen soll.", "Bitte bestätige den Namen.", "Ich warte auf deine Antwort.",
+                  "完了しました。\n\nGitHubにプッシュしますか？", "進めてもよろしいですか。", "どちらにするか教えてください。", "使いたい名前を教えてください。", "色を選んでください。", "返答をお待ちしています。"]: self.assertTrue(c.question(x), x)
     def test_only_finished(self):
         for x in ["Fet i pujat.", "L'OTA és a prod. Prova-ho al dispositiu si vols.", "Què ha canviat?\n\nEl botó ja funciona.", "Mira https://x.cat/a?b=1", "", None,
-                  "Fet:\n\n```\nwhat?\n```", "If you want, try it on a device.", "Si vols, puc fer també la versió fosca.", "Va lent. Espero que acabi sola."]: self.assertIsNone(c.question(x), x)
+                  "Fet:\n\n```\nwhat?\n```", "If you want, try it on a device.", "Si vols, puc fer també la versió fosca.", "Va lent. Espero que acabi sola.",
+                  "C'est publié. Testez-le sur l'appareil si vous voulez.", "Qu'est-ce qui change ?\n\nLe bouton marche.", "Si besoin, je peux aussi faire la version sombre.", "J'ai besoin de relancer le build, je continue.",
+                  "Erledigt. Probier es auf dem Gerät, wenn du magst.", "Ich brauche dafür nur noch einen Build.", "Was ist neu?\n\nDer Knopf geht wieder.", "Sag Bescheid, wenn etwas fehlt.",
+                  "完了しました。よければ端末で試してみてください。", "何が変わりましたか。\n\nボタンが動くようになりました。", "何かあれば教えてください。", "必要ならダーク版も作れます。"]: self.assertIsNone(c.question(x), x)
     def test_shows_the_question(self): self.assertEqual(c.question("Llarg.\n\nVols **que** segueixi?"), "Vols que segueixi?")
 
 class Terminal(unittest.TestCase):
@@ -76,6 +83,23 @@ class Devices(unittest.TestCase):
         self.assertEqual([x["lease"]["aid"]] + [q["aid"] for q in x["queue"]], ["aaaaaaaa", "bbbbbbbb", None])
         self.assertNotIn("abc123", x["lease"]["task"]); self.assertLessEqual(len(x["perf"]), 90); self.assertEqual(x["perf"][-1], [199, 199])
         y = r["list"][1]; self.assertEqual((y["id"], y["sim"], y["lease"]["aid"], y["lease"]["ready"]), ("ios-sim", True, "bbbbbbbb", False)); self.assertNotIn("abc123", str(y)); self.assertNotIn("secret", str(y))
+
+class Language(unittest.TestCase):
+    def tearDown(self): c.LANG = "ca"
+    def test_every_language(self):
+        want = {"ca": "Edita a.ts i 2 més", "es": "Edita a.ts y 2 más", "en": "Edit a.ts and 2 more", "fr": "Modifie a.ts et 2 de plus", "de": "Bearbeitet a.ts und 2 weitere", "ja": "a.tsほか2件を編集"}
+        for c.LANG, s in want.items(): self.assertEqual(c.tr("Edita {0} i {1} més", "a.ts", 2), s)
+    def test_values_stay(self):
+        c.LANG = "de"; self.assertEqual(c.tr("Llegeix {0}", r"{1} \1.ts"), r"Liest {1} \1.ts")
+    def test_device_text(self):
+        c.LANG = "de"
+        self.assertEqual(c.device_text("Torn per a Botiga: Mira {0}: tot (15 min)"), "Termin für Botiga: Mira {0}: tot (15 min)")
+        self.assertEqual(c.device_text("No s'ha pogut engegar: ha trigat massa a arrencar"), "Start fehlgeschlagen: hat zu lange gebraucht")
+        self.assertEqual(c.device_text("Una frase nova"), "Una frase nova")
+    def test_process_kind(self):
+        for c.LANG, s in {"ca": "Enviament iOS", "de": "iOS-Einreichung"}.items(): self.assertEqual(c.process_kind("eas submit -p ios")[0], s)
+        c.LANG = "ca"
+        for cmd, s in {"eas update -p ios": "Publicació OTA", "eas submit": "Enviament", "./gradlew assembleRelease": "Build Android"}.items(): self.assertEqual(c.process_kind(cmd)[0], s)
 
 class Conversation(unittest.TestCase):
     def test_flow(self):

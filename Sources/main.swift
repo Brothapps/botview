@@ -3,6 +3,11 @@ import AppKit
 import ServiceManagement
 import WebKit
 
+/// A text in the language of the Mac. The Catalan in the code is the key; the rest are in Resources/*.lproj, and tools/strings.py checks that none is missing.
+func L(_ key: String.LocalizationValue) -> String { String(localized: key) }
+/// The page and the collector carry their own texts: they are told which language the app is using.
+let language = Bundle.main.preferredLocalizations.first ?? "en"
+
 struct Agent: Decodable { let id: String; let tool: String; let name: String; let project: String?; let status: String; let term: Tab? }
 struct Tab: Decodable { let tty: String; let app: String }
 struct Snapshot: Decodable { let agents: [Agent] }
@@ -20,6 +25,7 @@ final class Collector {
         let folder = Bundle.main.resourceURL!.appendingPathComponent("collector")
         p.executableURL = folder.appendingPathComponent("collector")
         p.arguments = ["--stream"]
+        p.environment = ProcessInfo.processInfo.environment.merging(["BOTVIEW_LANG": language]) { $1 }
         p.standardOutput = out
         p.standardError = err
         p.standardInput = FileHandle.nullDevice
@@ -105,7 +111,7 @@ enum Focus {
         guard let script = scripts[key] else {
             // els altres terminals no deixen triar pestanya: almenys, l'app al davant
             let app = NSWorkspace.shared.runningApplications.first { $0.bundleURL?.deletingPathExtension().lastPathComponent == tab.app }
-            if app?.activate() != true { tell("No s'ha pogut obrir \(tab.app).", "") }
+            if app?.activate() != true { tell(L("No s'ha pogut obrir \(tab.app)."), "") }
             return
         }
         // en segon pla: el primer cop, macOS demana permís i osascript s'espera a la resposta
@@ -115,12 +121,12 @@ enum Focus {
             p.arguments = ["-e", script, "/dev/" + tab.tty]
             p.standardOutput = out
             p.standardError = out
-            do { try p.run() } catch { return DispatchQueue.main.async { tell("No s'ha pogut anar al terminal.", error.localizedDescription) } }
+            do { try p.run() } catch { return DispatchQueue.main.async { tell(L("No s'ha pogut anar al terminal."), error.localizedDescription) } }
             let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             p.waitUntilExit()
             if text.hasPrefix("ok") { return }
             DispatchQueue.main.async {
-                if text.contains("-1743") { denied(tab.app) } else { tell("No s'ha trobat aquesta pestanya.", p.terminationStatus == 0 ? "Potser s'acaba de tancar." : text) }
+                if text.contains("-1743") { denied(tab.app) } else { tell(L("No s'ha trobat aquesta pestanya."), p.terminationStatus == 0 ? L("Potser s'acaba de tancar.") : text) }
             }
         }
     }
@@ -134,10 +140,10 @@ enum Focus {
 
     private static func denied(_ app: String) {
         let a = NSAlert()
-        a.messageText = "Botview no té permís per canviar de pestanya."
-        a.informativeText = "Activa \(app) a Privacitat i seguretat, Automatització, Botview."
-        a.addButton(withTitle: "Obre els permisos")
-        a.addButton(withTitle: "Ara no")
+        a.messageText = L("Botview no té permís per canviar de pestanya.")
+        a.informativeText = L("Activa \(app) a Privacitat i seguretat, Automatització, Botview.")
+        a.addButton(withTitle: L("Obre els permisos"))
+        a.addButton(withTitle: L("Ara no"))
         if a.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!) }
     }
 }
@@ -155,6 +161,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         buildMenu()
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "agents")
+        config.userContentController.addUserScript(WKUserScript(source: "window.LANG='\(language)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         let page = Bundle.main.url(forResource: "index", withExtension: "html")!
@@ -258,27 +265,27 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        for (status, title) in [("waiting", "T'esperen"), ("working", "Treballant"), ("background", "En marxa"), ("done", "Acabats")] {
+        for (status, title) in [("waiting", L("T'esperen")), ("working", L("Treballant")), ("background", L("En marxa")), ("done", L("Acabats"))] {
             let list = agents.filter { $0.status == status }
             if list.isEmpty { continue }
             menu.addItem(.sectionHeader(title: title))
             for a in list {
                 let i = NSMenuItem(title: a.name, action: #selector(open(_:)), keyEquivalent: "")
-                i.subtitle = "\(a.tool), \(a.project ?? "sense projecte")"
+                i.subtitle = a.project.map { "\(a.tool), \($0)" } ?? L("\(a.tool), sense projecte")
                 i.representedObject = a.id
                 i.target = self
                 menu.addItem(i)
             }
         }
-        if menu.items.isEmpty { menu.addItem(withTitle: "Cap agent obert", action: nil, keyEquivalent: "") }
+        if menu.items.isEmpty { menu.addItem(withTitle: L("Cap agent obert"), action: nil, keyEquivalent: "") }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Obre el mapa", action: #selector(show), keyEquivalent: "").target = self
-        let login = menu.addItem(withTitle: "Obre en iniciar sessió", action: #selector(toggleLogin), keyEquivalent: "")
+        menu.addItem(withTitle: L("Obre el mapa"), action: #selector(show), keyEquivalent: "").target = self
+        let login = menu.addItem(withTitle: L("Obre en iniciar sessió"), action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
         Links.shared.items.forEach(menu.addItem)
-        menu.addItem(withTitle: "Surt", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: L("Surt de Botview"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     }
 
     @objc private func open(_ i: NSMenuItem) {
@@ -304,11 +311,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
         func item(_ t: String, _ s: Selector, _ k: String) -> NSMenuItem { NSMenuItem(title: t, action: s, keyEquivalent: k) }
         add("Botview", [Links.shared.aboutItem, .separator(),
-                              item("Amaga", #selector(NSApplication.hide(_:)), "h"), item("Surt", #selector(NSApplication.terminate(_:)), "q")])
-        add("Edició", [item("Copia", #selector(NSText.copy(_:)), "c"), item("Selecciona-ho tot", #selector(NSText.selectAll(_:)), "a")])
-        add("Finestra", [item("Tanca", #selector(NSWindow.performClose(_:)), "w"), item("Minimitza", #selector(NSWindow.performMiniaturize(_:)), "m"),
-                         item("Pantalla completa", #selector(NSWindow.toggleFullScreen(_:)), "f")])
-        add("Ajuda", Links.shared.items)
+                              item(L("Amaga Botview"), #selector(NSApplication.hide(_:)), "h"), item(L("Surt de Botview"), #selector(NSApplication.terminate(_:)), "q")])
+        add(L("Edició"), [item(L("Copia"), #selector(NSText.copy(_:)), "c"), item(L("Selecciona-ho tot"), #selector(NSText.selectAll(_:)), "a")])
+        add(L("Finestra"), [item(L("Tanca"), #selector(NSWindow.performClose(_:)), "w"), item(L("Minimitza"), #selector(NSWindow.performMiniaturize(_:)), "m"),
+                         item(L("Pantalla completa"), #selector(NSWindow.toggleFullScreen(_:)), "f")])
+        add(L("Ajuda"), Links.shared.items)
         NSApp.mainMenu = main
     }
 }
@@ -321,16 +328,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     @objc func about() {
         let p = NSMutableParagraphStyle(); p.alignment = .center; p.lineSpacing = 4
         let base: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.labelColor, .paragraphStyle: p]
-        let s = NSMutableAttributedString(string: "Codi obert, fet per Brothapps S.L.\n", attributes: base)
+        let s = NSMutableAttributedString(string: L("Codi obert, fet per Brothapps S.L.") + "\n", attributes: base)
         func link(_ t: String, _ u: URL) { s.append(NSAttributedString(string: t, attributes: base.merging([.link: u]) { $1 })) }
-        link("Codi a GitHub", Self.code); if let c = Self.coffee { s.append(NSAttributedString(string: "\n", attributes: base)); link("Convida'ns a un cafè", c) }
+        link(L("Codi a GitHub"), Self.code); if let c = Self.coffee { s.append(NSAttributedString(string: "\n", attributes: base)); link(L("Convida'ns a un cafè"), c) }
         NSApp.activate(); NSApp.orderFrontStandardAboutPanel(options: [.credits: s])
     }
     @objc func openCode() { NSWorkspace.shared.open(Self.code) }
     @objc func openCoffee() { if let c = Self.coffee { NSWorkspace.shared.open(c) } }
     func item(_ t: String, _ a: Selector) -> NSMenuItem { let i = NSMenuItem(title: t, action: a, keyEquivalent: ""); i.target = self; return i }
-    var aboutItem: NSMenuItem { item("Quant a Botview", #selector(about)) }
-    var items: [NSMenuItem] { [item("Codi a GitHub", #selector(openCode))] + (Self.coffee == nil ? [] : [item("Convida'ns a un cafè", #selector(openCoffee))]) }
+    var aboutItem: NSMenuItem { item(L("Quant a Botview"), #selector(about)) }
+    var items: [NSMenuItem] { [item(L("Codi a GitHub"), #selector(openCode))] + (Self.coffee == nil ? [] : [item(L("Convida'ns a un cafè"), #selector(openCoffee))]) }
 }
 
 let app = NSApplication.shared

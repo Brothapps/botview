@@ -22,6 +22,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
 cp "$WORK/Botview" "$OUT/Contents/MacOS/Botview"
 cp "$WORK/AppIcon.icns" "$OUT/Contents/Resources/"
+cp -R Sources/Resources/*.lproj "$OUT/Contents/Resources/"
 cp -R "$WORK/dist/collector" "$OUT/Contents/Resources/collector"
 python3 tools/font.py --inline "$WORK/font.css" index.html "$OUT/Contents/Resources/index.html"
 cat > "$OUT/Contents/Info.plist" <<'PLIST'
@@ -36,10 +37,11 @@ cat > "$OUT/Contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0.0</string>
 <key>CFBundleVersion</key><string>1</string>
-<key>CFBundleDevelopmentRegion</key><string>ca</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>ca</string><string>es</string><string>fr</string><string>de</string><string>ja</string></array>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSAppleEventsUsageDescription</key><string>Per portar al davant la pestanya de terminal de l'agent que t'espera.</string>
+<key>NSAppleEventsUsageDescription</key><string>To bring the terminal tab of the agent that is waiting for you to the front.</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
 </dict></plist>
 PLIST

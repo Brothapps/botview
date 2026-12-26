@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ca"><head><meta charset="utf-8">
 <title>Botview</title>
-<meta name="claude:search" content="Diagrama de flux en viu dels agents de Claude Code d'un ordinador. Mostra projectes, agents, què fan ara, builds, OTAs i enviaments a stores com a nodes connectats. Es pot clicar cada node per endinsar-se en el projecte, l'agent, la cua, l'historial i cada pas d'una tasca. Si n'hi ha, també mostra els telèfons de prova compartits: torn, cua, temperatura i gràfics de rendiment. També: monitor d'agents, node graph, tauler de control.">
+<meta name="claude:search" content="Live flow diagram of the coding agents on a computer. Shows projects, agents, what they are doing now, builds, OTA updates and store submissions as connected nodes. Click a node to open the project, the agent, the queue, the history and every step of a task. It can also show shared test phones: turn, queue, temperature and performance charts. Also: agent monitor, node graph, dashboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access"]}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&display=swap">
@@ -54,139 +54,368 @@ header{position:fixed;z-index:3;inset:0 0 auto;padding:14px 20px;display:flex;fl
 </style></head><body>
 <h1 hidden>Botview</h1>
 <main id="flow"><div id="world"><svg class="w" width="1" height="1" aria-hidden="true"></svg></div></main>
-<p id="none">Buscant dades…</p>
-<header><nav id="path" aria-label="On ets"></nav><div id="chips"><button id="ct" hidden>Vés al terminal</button><button id="cw" class="y" hidden></button><button id="cr" hidden></button><button id="cp" hidden></button><button id="cl" hidden></button><p id="live"><i></i><span>Connectant</span></p></div></header>
-<aside id="side" hidden><button id="sx" aria-label="Tanca">×</button><h2 id="sh"></h2><ul id="sl"></ul></aside>
+<p id="none" data-l>Buscant dades…</p>
+<header><nav id="path" data-l aria-label="On ets"></nav><div id="chips"><button id="ct" data-l hidden>Vés al terminal</button><button id="cw" class="y" hidden></button><button id="cr" hidden></button><button id="cp" hidden></button><button id="cl" hidden></button><p id="live"><i></i><span data-l>Connectant</span></p></div></header>
+<aside id="side" hidden><button id="sx" data-l aria-label="Tanca">×</button><h2 id="sh"></h2><ul id="sl"></ul></aside>
 <div id="ask" hidden><span id="askt"></span><button id="askb"></button></div>
-<div id="zoom"><button data-z="1" aria-label="Amplia">+</button><button data-z="-1" aria-label="Redueix">−</button><button data-z="0">Centra</button></div>
+<div id="zoom"><button data-z="1" data-l aria-label="Amplia">+</button><button data-z="-1" data-l aria-label="Redueix">−</button><button data-z="0" data-l>Centra</button></div>
+<script type="application/json" id="texts">{
+"Buscant dades…":["Buscando datos…","Looking for data…","Recherche des données…","Daten werden gesucht…","データを探しています…"],
+"On ets":["Dónde estás","Where you are","Où vous êtes","Wo du bist","現在の場所"],
+"Vés al terminal":["Ir al terminal","Go to the terminal","Aller au terminal","Zum Terminal","ターミナルへ移動"],
+"Connectant":["Conectando","Connecting","Connexion","Verbinden","接続中"],
+"Tanca":["Cerrar","Close","Fermer","Schließen","閉じる"],
+"Amplia":["Ampliar","Zoom in","Agrandir","Vergrößern","拡大"],
+"Redueix":["Reducir","Zoom out","Réduire","Verkleinern","縮小"],
+"Centra":["Centrar","Center","Centrer","Zentrieren","中央に戻す"],
+"{0} s":["{0} s","{0} s","{0} s","{0} s","{0}秒"],
+"{0} min":["{0} min","{0} min","{0} min","{0} min","{0}分"],
+"{0} h {1} min":["{0} h {1} min","{0} h {1} min","{0} h {1} min","{0} h {1} min","{0}時間{1}分"],
+"{0} d":["{0} d","{0} d","{0} j","{0} T.","{0}日"],
+"Sense projecte":["Sin proyecto","No project","Sans projet","Ohne Projekt","プロジェクトなし"],
+"Lectures":["Lecturas","Reads","Lectures","Gelesen","読み取り"],
+"Edicions":["Ediciones","Edits","Modifications","Bearbeitet","編集"],
+"Ordres":["Comandos","Commands","Commandes","Befehle","コマンド"],
+"Altres agents":["Otros agentes","Other agents","Autres agents","Andere Agenten","ほかのエージェント"],
+"Eines":["Herramientas","Tools","Outils","Werkzeuge","ツール"],
+"Publicacions":["Publicaciones","Releases","Publications","Releases","リリース"],
+"Preguntes":["Preguntas","Questions","Questions","Fragen","質問"],
+"Treballant":["Trabajando","Working","Au travail","Arbeitet","作業中"],
+"En marxa":["En marcha","Running","En cours","Läuft","実行中"],
+"T'espera":["Te espera","Waiting for you","Vous attend","Wartet auf dich","対応待ち"],
+"Acabat":["Terminado","Finished","Terminé","Fertig","完了"],
+"Tancada":["Cerrada","Closed","Fermée","Geschlossen","終了済み"],
+"Previst":["Previsto","Planned","Prévu","Geplant","予定"],
+"Correcte":["Correcto","Succeeded","Réussi","Erfolgreich","成功"],
+"Sense confirmar":["Sin confirmar","Unconfirmed","Non confirmé","Unbestätigt","未確認"],
+"Ha fallat":["Ha fallado","Failed","Échec","Fehlgeschlagen","失敗"],
+"Aturat":["Detenido","Stopped","Arrêté","Gestoppt","停止"],
+"Actualització directa":["Actualización directa","Direct update","Mise à jour directe","Direktes Update","直接アップデート"],
+"TestFlight i producció":["TestFlight y producción","TestFlight and production","TestFlight et production","TestFlight, Produktion","TestFlightと本番"],
+"Proves i producció":["Pruebas y producción","Testing and production","Tests et production","Test und Produktion","テストと本番"],
+"Build iOS":["Build iOS","iOS build","Build iOS","iOS-Build","iOSビルド"],
+"Build Android":["Build Android","Android build","Build Android","Android-Build","Androidビルド"],
+"Build iOS i Android":["Build iOS y Android","iOS and Android build","Build iOS et Android","iOS/Android-Build","iOS/Androidビルド"],
+"Stores":["Tiendas","Stores","Stores","Stores","ストア"],
+"Sense dades noves":["Sin datos nuevos","No new data","Pas de nouvelles données","Keine neuen Daten","新しいデータなし"],
+"No ha pogut arrencar":["No ha podido arrancar","Could not start","Démarrage impossible","Start fehlgeschlagen","起動できませんでした"],
+"Engegat, lliure":["Encendido, libre","On, free","Allumé, libre","An, frei","起動中、空き"],
+"Apagat, a punt":["Apagado, listo","Off, ready","Éteint, prêt","Aus, bereit","停止中、準備OK"],
+"Engegant-se":["Encendiéndose","Starting","Démarrage","Startet","起動しています"],
+"Desconnectat":["Desconectado","Disconnected","Déconnecté","Getrennt","未接続"],
+"Li queden {0}":["Le quedan {0}","{0} left","Encore {0}","Noch {0}","残り{0}"],
+"Refredant-se":["Enfriándose","Cooling down","Refroidissement","Kühlt ab","冷却中"],
+"En ús sense torn":["En uso sin turno","In use without a turn","Utilisé sans tour","Ohne Termin belegt","順番なしで使用中"],
+"Lliure":["Libre","Free","Libre","Frei","空き"],
+"{0} esperant":["{0} esperando","{0} waiting","{0} en attente","{0} wartend","{0}件待ち"],
+"Torns":["Turnos","Turns","Tours","Termine","順番"],
+"Torns i rendiment":["Turnos y rendimiento","Turns and performance","Tours et performances","Termine und Leistung","順番とパフォーマンス"],
+"Fotogrames perduts":["Fotogramas perdidos","Dropped frames","Images perdues","Verlorene Bilder","フレーム落ち"],
+"Temps per fotograma (p95)":["Tiempo por fotograma (p95)","Frame time (p95)","Temps par image (p95)","Zeit pro Bild (p95)","フレーム時間(p95)"],
+"Latència fins a pantalla":["Latencia hasta la pantalla","Latency to screen","Latence jusqu'à l'écran","Latenz bis zum Display","画面までの遅延"],
+"En pausa":["En pausa","Paused","En pause","Pausiert","一時停止中"],
+"Encara sense mesures":["Aún sin mediciones","No readings yet","Pas encore de mesures","Noch keine Messwerte","まだ測定値がありません"],
+"És el teu torn":["Es tu turno","Your turn","À vous de jouer","Du bist dran","あなたの番です"],
+"Ha acabat":["Ha terminado","Finished","A terminé","Ist fertig","完了しました"],
+"Espera la primera petició":["Espera la primera petición","Waiting for the first request","Attend la première demande","Wartet auf die erste Anfrage","最初の依頼を待っています"],
+"Pensant":["Pensando","Thinking","Réfléchit","Denkt nach","考え中"],
+"{0} agent":["{0} agente","{0} agent","{0} agent","{0} Agent","{0}件のエージェント"],
+"{0} agents":["{0} agentes","{0} agents","{0} agents","{0} Agenten","{0}件のエージェント"],
+"Sense agents oberts":["Sin agentes abiertos","No open agents","Aucun agent ouvert","Keine offenen Agenten","開いているエージェントなし"],
+"Entra al projecte":["Entrar en el proyecto","Open the project","Ouvrir le projet","Projekt öffnen","プロジェクトを開く"],
+"Enviament":["Envío","Submission","Envoi","Einreichung","提出"],
+"Vés al seu terminal":["Ir a su terminal","Go to its terminal","Aller à son terminal","Zu seinem Terminal","このターミナルへ移動"],
+"Entra a l'agent":["Entrar en el agente","Open the agent","Ouvrir l'agent","Agent öffnen","エージェントを開く"],
+"Sessions recents":["Sesiones recientes","Recent sessions","Sessions récentes","Letzte Sitzungen","最近のセッション"],
+"Ja tancades. Clica-les per veure què van fer":["Ya cerradas. Haz clic para ver qué hicieron","Already closed. Click one to see what it did","Déjà fermées. Cliquez pour voir ce qu'elles ont fait","Schon geschlossen. Klick darauf, um zu sehen, was gemacht wurde","終了したセッションです。クリックすると作業内容を確認できます"],
+"{0} tasca feta":["{0} tarea hecha","{0} task done","{0} tâche faite","{0} Aufgabe erledigt","{0}件のタスク完了"],
+"{0} tasques fetes":["{0} tareas hechas","{0} tasks done","{0} tâches faites","{0} Aufgaben erledigt","{0}件のタスク完了"],
+"{0} en marxa":["{0} en marcha","{0} running","{0} en cours","{0} aktiv","{0}件実行中"],
+"Feta a les {0}":["Hecha: {0}","Done {0}","Faite : {0}","Erledigt: {0}","完了: {0}"],
+"{0} pas":["{0} paso","{0} step","{0} étape","{0} Schritt","{0}ステップ"],
+"{0} passos":["{0} pasos","{0} steps","{0} étapes","{0} Schritte","{0}ステップ"],
+"Mira els altres agents":["Mira los otros agentes","Look at the other agents","Regarde les autres agents","Sieht nach den anderen Agenten","ほかのエージェントを確認"],
+"Carrega eines":["Carga herramientas","Load tools","Charge des outils","Lädt Werkzeuge","ツールを読み込み"],
+"Escriu a un altre agent":["Escribe a otro agente","Write to another agent","Écrit à un autre agent","Schreibt einem anderen Agenten","ほかのエージェントに連絡"],
+"Atura una ordre":["Detiene un comando","Stop a command","Arrête une commande","Stoppt einen Befehl","コマンドを停止"],
+"Obre una guia":["Abre una guía","Open a guide","Ouvre un guide","Öffnet eine Anleitung","ガイドを開く"],
+"Et fa una pregunta":["Te hace una pregunta","Ask you a question","Vous pose une question","Stellt dir eine Frage","あなたに質問"],
+"Programa una tasca":["Programa una tarea","Schedule a task","Planifie une tâche","Plant eine Aufgabe","タスクを予約"],
+"Treu una tasca programada":["Quita una tarea programada","Remove a scheduled task","Retire une tâche planifiée","Entfernt eine geplante Aufgabe","予約タスクを削除"],
+"Mira les tasques programades":["Mira las tareas programadas","Look at the scheduled tasks","Regarde les tâches planifiées","Sieht nach geplanten Aufgaben","予約タスクを確認"],
+"Error":["Error","Error","Erreur","Fehler","エラー"],
+"Tipus":["Tipo","Type","Type","Art","種類"],
+"Hora":["Hora","Time","Heure","Zeit","時刻"],
+"Durada":["Duración","Duration","Durée","Dauer","所要時間"],
+"Encara en marxa":["Aún en marcha","Still running","Encore en cours","Läuft noch","まだ実行中"],
+"Sense dades":["Sin datos","No data","Pas de données","Keine Daten","データなし"],
+"Resultat":["Resultado","Result","Résultat","Ergebnis","結果"],
+"Ha tornat un error":["Ha devuelto un error","Returned an error","A renvoyé une erreur","Fehler zurückgegeben","エラーが返されました"],
+"Sessions tancades del projecte":["Sesiones cerradas del proyecto","Closed sessions of this project","Sessions fermées du projet","Geschlossene Sitzungen des Projekts","このプロジェクトの終了したセッション"],
+"Historial de sortides":["Historial de salidas","Release history","Historique des sorties","Verlauf der Releases","リリース履歴"],
+"De més antiga a més nova, últims {0} dies":["De más antigua a más nueva, últimos {0} días","Oldest to newest, last {0} days","De la plus ancienne à la plus récente, {0} derniers jours","Von alt nach neu, letzte {0} Tage","古い順、過去{0}日間"],
+"{0} vegada":["{0} vez","{0} time","{0} fois","{0}-mal","{0}回"],
+"{0} vegades":["{0} veces","{0} times","{0} fois","{0}-mal","{0}回"],
+"Encara no hi ha cap sortida.":["Aún no hay ninguna salida.","No releases yet.","Aucune sortie pour l'instant.","Noch keine Releases.","リリースはまだありません。"],
+"Historial":["Historial","History","Historique","Verlauf","履歴"],
+"Última tasca":["Última tarea","Last task","Dernière tâche","Letzte Aufgabe","最後のタスク"],
+"Ara":["Ahora","Now","Maintenant","Jetzt","現在"],
+"{0}, tancada":["{0}, cerrada","{0}, closed","{0}, fermée","{0}, geschlossen","{0}、終了済み"],
+"Ha acabat, no li cal res":["Ha terminado, no necesita nada","Finished, nothing needed","Terminé, rien à faire","Fertig, braucht nichts","完了、対応は不要です"],
+"Necessita la teva resposta":["Necesita tu respuesta","Needs your answer","A besoin de votre réponse","Braucht deine Antwort","あなたの返答が必要です"],
+"Des de fa {0}":["Desde hace {0}","For {0}","Depuis {0}","Seit {0}","開始から{0}"],
+"Encara no ha acabat cap altra tasca.":["Aún no ha terminado ninguna otra tarea.","No other task finished yet.","Aucune autre tâche terminée.","Noch keine andere Aufgabe fertig.","完了したタスクはほかにありません。"],
+"Demanada a les {0}":["Pedida: {0}","Requested {0}","Demandée : {0}","Angefragt: {0}","依頼: {0}"],
+"Encara no té cap tasca":["Aún no tiene ninguna tarea","No task yet","Pas encore de tâche","Noch keine Aufgabe","タスクはまだありません"],
+"Veure els {0} passos":["Ver los {0} pasos","See all {0} steps","Voir les {0} étapes","Alle {0} Schritte ansehen","{0}ステップをすべて表示"],
+"En paral·lel i sortides":["En paralelo y salidas","In parallel and releases","En parallèle et sorties","Parallel und Releases","並行作業とリリース"],
+"Subagents, ordres, builds i enviaments":["Subagentes, comandos, builds y envíos","Subagents, commands, builds and submissions","Sous-agents, commandes, builds et envois","Subagenten, Befehle, Builds, Einreichungen","サブエージェント、コマンド、ビルド、提出"],
+"Subagent":["Subagente","Subagent","Sous-agent","Subagent","サブエージェント"],
+"Ordre en segon pla":["Comando en segundo plano","Background command","Commande en arrière-plan","Hintergrundbefehl","バックグラウンドのコマンド"],
+"En marxa des de":["En marcha desde","Running since","En cours depuis","Läuft seit","開始時刻"],
+"Procés {0}":["Proceso {0}","Process {0}","Processus {0}","Prozess {0}","プロセス{0}"],
+"Té {0}":["Tiene {0}","Has {0}","A {0}","Hat {0}","{0}を使用中"],
+"Espera {0}":["Espera {0}","Waiting for {0}","Attend {0}","Wartet auf {0}","{0}を待機中"],
+"Posició {0} de la cua":["Posición {0} de la cola","Number {0} in the queue","Position {0} dans la file","Platz {0} in der Warteschlange","待ち順{0}番目"],
+"Res més en marxa.":["Nada más en marcha.","Nothing else running.","Rien d'autre en cours.","Sonst läuft nichts.","ほかに実行中のものはありません。"],
+"A la cua":["En cola","In the queue","Dans la file","In der Warteschlange","待機中"],
+"{0} petició esperant":["{0} petición esperando","{0} request waiting","{0} demande en attente","{0} Anfrage wartet","{0}件の依頼が待機中"],
+"{0} peticions esperant":["{0} peticiones esperando","{0} requests waiting","{0} demandes en attente","{0} Anfragen warten","{0}件の依頼が待機中"],
+"Passos que s'ha apuntat":["Pasos que se ha apuntado","Steps it wrote down","Étapes qu'il s'est notées","Schritte, die er sich notiert hat","エージェントがメモした手順"],
+"Afegida a les {0}":["Añadida: {0}","Added {0}","Ajoutée : {0}","Hinzugefügt: {0}","追加: {0}"],
+"Estat":["Estado","Status","État","Status","状態"],
+"Afegida":["Añadida","Added","Ajoutée","Hinzugefügt","追加"],
+"La sessió és tancada.":["La sesión está cerrada.","The session is closed.","La session est fermée.","Die Sitzung ist geschlossen.","セッションは終了しています。"],
+"La cua és buida. Si li escrius mentre treballa, sortirà aquí.":["La cola está vacía. Si le escribes mientras trabaja, saldrá aquí.","The queue is empty. If you write to it while it works, it will show up here.","La file est vide. Si vous lui écrivez pendant qu'il travaille, ce sera ici.","Die Warteschlange ist leer. Was du ihm beim Arbeiten schreibst, erscheint hier.","待機中の依頼はありません。作業中に送ったメッセージはここに表示されます。"],
+"{0} no desa la cua, i no es pot mostrar.":["{0} no guarda la cola y no se puede mostrar.","{0} does not save its queue, so it cannot be shown.","{0} n'enregistre pas sa file, impossible de l'afficher.","{0} speichert die Warteschlange nicht, sie kann nicht gezeigt werden.","{0}は待機中の依頼を保存しないため、表示できません。"],
+"En marxa des de les {0}":["En marcha desde: {0}","Running since {0}","En cours depuis : {0}","Läuft seit {0}","開始: {0}"],
+"Demanada":["Pedida","Requested","Demandée","Angefragt","依頼"],
+"Acabada":["Terminada","Finished","Terminée","Fertig","完了"],
+"Agent":["Agente","Agent","Agent","Agent","エージェント"],
+"{0} pas en {1}":["{0} paso en {1}","{0} step in {1}","{0} étape en {1}","{0} Schritt in {1}","{1}で{0}ステップ"],
+"{0} passos en {1}":["{0} pasos en {1}","{0} steps in {1}","{0} étapes en {1}","{0} Schritte in {1}","{1}で{0}ステップ"],
+"{0} pas anterior":["{0} paso anterior","{0} earlier step","{0} étape avant","{0} früherer Schritt","以前の{0}ステップ"],
+"{0} passos anteriors":["{0} pasos anteriores","{0} earlier steps","{0} étapes avant","{0} frühere Schritte","以前の{0}ステップ"],
+"Clica per veure'ls":["Haz clic para verlos","Click to see them","Cliquez pour les voir","Klick zum Ansehen","クリックして表示"],
+"Només es guarden els últims":["Solo se guardan los últimos","Only the last ones are kept","Seules les dernières restent","Nur die letzten bleiben","最新分のみ保存"],
+"D'aquesta tasca només es guarda el resum.":["De esta tarea solo se guarda el resumen.","Only the summary of this task is kept.","Seul le résumé de cette tâche est conservé.","Von dieser Aufgabe bleibt nur die Übersicht.","このタスクは概要のみ保存されています。"],
+"Encara no ha fet cap pas.":["Aún no ha dado ningún paso.","No steps yet.","Aucune étape pour l'instant.","Noch keine Schritte.","ステップはまだありません。"],
+"Últim missatge":["Último mensaje","Last message","Dernier message","Letzte Nachricht","最後のメッセージ"],
+"L'agent encara no ha dit res.":["El agente aún no ha dicho nada.","The agent has not said anything yet.","L'agent n'a encore rien dit.","Der Agent hat noch nichts gesagt.","エージェントからのメッセージはまだありません。"],
+"L'agent no va deixar cap missatge.":["El agente no dejó ningún mensaje.","The agent left no message.","L'agent n'a laissé aucun message.","Der Agent hat keine Nachricht hinterlassen.","エージェントからのメッセージはありません。"],
+"Sense missatge":["Sin mensaje","No message","Pas de message","Keine Nachricht","メッセージなし"],
+"Projecte":["Proyecto","Project","Projet","Projekt","プロジェクト"],
+"Ha durat {0}":["Ha durado {0}","Took {0}","A duré {0}","Dauerte {0}","所要時間 {0}"],
+"Què és":["Qué es","What it is","Description","Was es ist","内容"],
+"Començada":["Empezada","Started","Commencée","Begonnen","開始"],
+"{0} de {1}: quant ha durat cada vegada":["{0} de {1}: cuánto ha durado cada vez","{0} of {1}: how long it took each time","{0} de {1} : durée à chaque fois","{0} von {1}: Dauer der einzelnen Läufe","{1}の{0}: 毎回の所要時間"],
+"encara no ha començat":["aún no ha empezado","not started yet","pas encore commencé","noch nicht begonnen","まだ開始していません"],
+"Torn i cua":["Turno y cola","Turn and queue","Tour et file","Termin und Warteschlange","順番と待機"],
+"Última lectura: {0}":["Última lectura: {0}","Last reading: {0}","Dernière mesure : {0}","Letzte Messung: {0}","最終取得: {0}"],
+"{0} agent esperant":["{0} agente esperando","{0} agent waiting","{0} agent en attente","{0} Agent wartet","{0}件のエージェントが待機中"],
+"{0} agents esperant":["{0} agentes esperando","{0} agents waiting","{0} agents en attente","{0} Agenten warten","{0}件のエージェントが待機中"],
+"El temps comptarà quan estigui a punt":["El tiempo contará cuando esté listo","The time starts when it is ready","Le temps comptera une fois prêt","Die Zeit zählt, sobald er bereit ist","準備ができてから時間を数えます"],
+"Torn de {0} a {1}":["Turno de {0} a {1}","Turn from {0} to {1}","Tour de {0} à {1}","Termin von {0} bis {1}","使用時間 {0}〜{1}"],
+"Tornarà a donar torns a {0} °C":["Volverá a dar turnos a {0} °C","Turns resume at {0} °C","Reprise des tours à {0} °C","Wieder verfügbar bei {0} °C","{0} °Cになると再開します"],
+"Obert des de {0}":["Abierto desde {0}","Opened from {0}","Ouvert depuis {0}","Geöffnet aus {0}","{0}から使用中"],
+"Cap agent el fa servir":["Ningún agente lo usa","No agent is using it","Aucun agent ne l'utilise","Kein Agent nutzt es","使用中のエージェントはありません"],
+"S'engega i s'apaga sol":["Se enciende y se apaga solo","Turns on and off by itself","S'allume et s'éteint tout seul","Geht von selbst an und aus","自動で起動、停止します"],
+"Bateria {0}":["Batería {0}","Battery {0}","Batterie {0}","Batterie {0}","バッテリー {0}"],
+"Té el torn":["Tiene el turno","Has the turn","C'est son tour","Ist an der Reihe","使用中"],
+"Posició {0}, demana {1} min, espera {2}":["Posición {0}, pide {1} min, espera {2}","Number {0}, wants {1} min, waiting {2}","Position {0}, demande {1} min, attend {2}","Platz {0}, will {1} min, wartet {2}","{0}番目、希望{1}分、待ち時間{2}"],
+"Ningú no espera.":["No espera nadie.","Nobody is waiting.","Personne n'attend.","Niemand wartet.","待っているエージェントはいません。"],
+"Aquest Mac":["Este Mac","This Mac","Ce Mac","Dieser Mac","このMac"],
+"Rendiment":["Rendimiento","Performance","Performances","Leistung","パフォーマンス"],
+"Un simulador no serveix per mesurar rendiment. Això és el que gasta tot el Mac":["Un simulador no sirve para medir el rendimiento. Esto es lo que gasta todo el Mac","A simulator is no good for measuring performance. This is what the whole Mac uses","Un simulateur ne permet pas de mesurer les performances. Voici ce que consomme tout le Mac","Ein Simulator taugt nicht zum Messen der Leistung. Das hier verbraucht der ganze Mac","シミュレータでは性能を測定できません。これはMac全体の使用量です"],
+"{0} mesura pel seu compte: en pausa fins a les {1}":["{0} mide por su cuenta: en pausa hasta {1}","{0} is measuring on its own: paused until {1}","{0} mesure de son côté : en pause jusqu'à {1}","{0} misst selbst: pausiert bis {1}","{0}が独自に測定中: {1}まで一時停止"],
+"Només es mesura mentre algú hi té torn. Pèrdues respecte de 60 per segon":["Solo se mide mientras alguien tiene turno. Pérdidas respecto a 60 por segundo","Only measured while someone has a turn. Drops compared with 60 per second","Mesuré seulement pendant un tour. Pertes par rapport à 60 par seconde","Gemessen wird nur, wenn jemand dran ist. Verluste gegenüber 60 pro Sekunde","使用中のみ測定します。フレーム落ちは毎秒60が基準です"],
+"Els FPS surten quan la imatge es mou. Pèrdues respecte de 60 per segon":["Los FPS salen cuando la imagen se mueve. Pérdidas respecto a 60 por segundo","FPS shows when the image moves. Drops compared with 60 per second","Les FPS s'affichent quand l'image bouge. Pertes par rapport à 60 par seconde","FPS erscheinen, wenn sich das Bild bewegt. Verluste gegenüber 60 pro Sekunde","FPSは画面が動いているときに表示されます。フレーム落ちは毎秒60が基準です"],
+"Temperatura":["Temperatura","Temperature","Température","Temperatur","温度"],
+"CPU del Mac":["CPU del Mac","Mac CPU","CPU du Mac","CPU des Mac","MacのCPU"],
+"RAM del Mac":["RAM del Mac","Mac RAM","RAM du Mac","RAM des Mac","MacのRAM"],
+"Activitat recent":["Actividad reciente","Recent activity","Activité récente","Letzte Aktivität","最近のアクティビティ"],
+"Ús per agent":["Uso por agente","Use by agent","Utilisation par agent","Nutzung pro Agent","エージェントごとの使用状況"],
+"Des de {0}":["Desde: {0}","Since {0}","Depuis : {0}","Seit {0}","集計開始: {0}"],
+"{0} torn":["{0} turno","{0} turn","{0} tour","{0} Termin","{0}回"],
+"{0} torns":["{0} turnos","{0} turns","{0} tours","{0} Termine","{0}回"],
+"Temps d'ús":["Tiempo de uso","Time used","Temps d'utilisation","Nutzungszeit","使用時間"],
+"Espera mitjana":["Espera media","Average wait","Attente moyenne","Wartezeit im Schnitt","平均待ち時間"],
+"Torns caducats":["Turnos caducados","Expired turns","Tours expirés","Abgelaufene Termine","時間切れ"],
+"Aturats per calor":["Detenidos por calor","Stopped by heat","Arrêtés par la chaleur","Wegen Hitze gestoppt","高温による停止"],
+"Encara no hi ha activitat.":["Aún no hay actividad.","No activity yet.","Aucune activité pour l'instant.","Noch keine Aktivität.","アクティビティはまだありません。"],
+"Encara no hi ha torns.":["Aún no hay turnos.","No turns yet.","Aucun tour pour l'instant.","Noch keine Termine.","使用記録はまだありません。"],
+"Producció: {0}":["Producción: {0}","Production: {0}","Production : {0}","Produktion: {0}","本番: {0}"],
+"{0} enviament":["{0} envío","{0} submission","{0} envoi","{0} Einreichung","{0}件の提出"],
+"{0} enviaments":["{0} envíos","{0} submissions","{0} envois","{0} Einreichungen","{0}件の提出"],
+"{0} dies":["{0} días","{0} days","{0} jours","{0} Tage","{0}日間"],
+"Ara mateix no hi ha cap agent obert. Obre una sessió de Claude Code, Codex, Gemini o opencode i sortirà aquí.":["Ahora mismo no hay ningún agente abierto. Abre una sesión de Claude Code, Codex, Gemini u opencode y saldrá aquí.","No agents are open right now. Open a Claude Code, Codex, Gemini or opencode session and it will show up here.","Aucun agent n'est ouvert pour le moment. Ouvrez une session Claude Code, Codex, Gemini ou opencode et elle apparaîtra ici.","Gerade ist kein Agent offen. Öffne eine Sitzung von Claude Code, Codex, Gemini oder opencode, dann erscheint sie hier.","開いているエージェントはありません。Claude Code、Codex、Gemini、opencodeのセッションを開くとここに表示されます。"],
+"Això ja no hi és: potser l'agent s'ha tancat. Torna a Tots els agents.":["Esto ya no está: quizá el agente se ha cerrado. Vuelve a Todos los agentes.","This is gone: the agent may have closed. Go back to All agents.","Cet élément n'est plus là : l'agent s'est peut-être fermé. Revenez à Tous les agents.","Das gibt es nicht mehr: Vielleicht wurde der Agent geschlossen. Geh zurück zu Alle Agenten.","もう表示できません。エージェントが終了した可能性があります。「すべてのエージェント」に戻ってください。"],
+"Tots els agents":["Todos los agentes","All agents","Tous les agents","Alle Agenten","すべてのエージェント"],
+"Cap":["Ninguno","None","Aucun","Keins","なし"],
+"Obert des de":["Abierto desde","Open since","Ouvert depuis","Offen seit","開始時刻"],
+"CPU i memòria":["CPU y memoria","CPU and memory","CPU et mémoire","CPU und Speicher","CPUとメモリ"],
+"{0} t'espera":["{0} te espera","{0} waiting for you","{0} vous attend","{0} wartet auf dich","{0}件が対応待ち"],
+"{0} t'esperen":["{0} te esperan","{0} waiting for you","{0} vous attendent","{0} warten auf dich","{0}件が対応待ち"],
+"{0} sortida en marxa":["{0} salida en marcha","{0} release running","{0} sortie en cours","{0} Release läuft","{0}件のリリース実行中"],
+"{0} sortides en marxa":["{0} salidas en marcha","{0} releases running","{0} sorties en cours","{0} Releases laufen","{0}件のリリース実行中"],
+"{0} procés":["{0} proceso","{0} process","{0} processus","{0} Prozess","{0}件のプロセス"],
+"{0} processos":["{0} procesos","{0} processes","{0} processus","{0} Prozesse","{0}件のプロセス"],
+"Processos oberts":["Procesos abiertos","Open processes","Processus ouverts","Offene Prozesse","実行中のプロセス"],
+"fora dels agents":["fuera de los agentes","outside the agents","hors des agents","außerhalb der Agenten","エージェント以外"],
+"{0} recent":["{0} reciente","{0} recent","{0} récente","{0} kürzlich","最近{0}件"],
+"{0} recents":["{0} recientes","{0} recent","{0} récentes","{0} kürzlich","最近{0}件"],
+"Dades de fa {0}":["Datos de hace {0}","Data from {0} ago","Données d'il y a {0}","Daten von vor {0}","{0}前のデータ"],
+"En viu, app":["En directo, app","Live, app","En direct, app","Live, App","ライブ、アプリ"],
+"En viu, aquest Mac":["En directo, este Mac","Live, this Mac","En direct, ce Mac","Live, dieser Mac","ライブ、このMac"],
+"En viu, des de l'app del Mac":["En directo, desde la app del Mac","Live, from the Mac app","En direct, depuis l'app du Mac","Live, aus der Mac-App","ライブ、Macアプリから"],
+"El recol·lector s'ha aturat. {0}":["El recolector se ha detenido. {0}","The collector has stopped. {0}","Le collecteur s'est arrêté. {0}","Der Sammler wurde gestoppt. {0}","データの収集が停止しました。{0}"],
+"Torna-ho a provar":["Volver a intentarlo","Try again","Réessayer","Erneut versuchen","もう一度試す"],
+"L'app no té permís per llegir els agents d'aquest Mac.":["La app no tiene permiso para leer los agentes de este Mac.","The app is not allowed to read the agents on this Mac.","L'app n'a pas l'autorisation de lire les agents de ce Mac.","Die App darf die Agenten auf diesem Mac nicht lesen.","このMacのエージェントを読み取る許可がありません。"],
+"Obre els permisos":["Abrir los permisos","Open permissions","Ouvrir les autorisations","Berechtigungen öffnen","アクセス権を開く"],
+"Per veure els agents en viu, l'app ha d'executar el recol·lector d'aquest Mac. Només llegeix.":["Para ver los agentes en directo, la app tiene que ejecutar el recolector de este Mac. Solo lee.","To show the agents live, the app has to run the collector on this Mac. It only reads.","Pour voir les agents en direct, l'app doit lancer le collecteur de ce Mac. Il ne fait que lire.","Um die Agenten live zu zeigen, muss die App den Sammler auf diesem Mac starten. Er liest nur.","エージェントをライブ表示するには、このMacでデータ収集を実行する必要があります。読み取りのみ行います。"],
+"Connecta":["Conectar","Connect","Connecter","Verbinden","接続"],
+"El recol·lector no respon. Engega'l amb: python3 collector.py --serve":["El recolector no responde. Arráncalo con: python3 collector.py --serve","The collector is not responding. Start it with: python3 collector.py --serve","Le collecteur ne répond pas. Lancez-le avec : python3 collector.py --serve","Der Sammler antwortet nicht. Starte ihn mit: python3 collector.py --serve","データ収集が応答しません。次のコマンドで起動してください: python3 collector.py --serve"],
+"Encara no ha arribat cap dada.":["Aún no ha llegado ningún dato.","No data has arrived yet.","Aucune donnée reçue pour l'instant.","Noch keine Daten angekommen.","データはまだ届いていません。"],
+"No s'han pogut llegir les dades.":["No se han podido leer los datos.","The data could not be read.","Impossible de lire les données.","Die Daten konnten nicht gelesen werden.","データを読み取れませんでした。"],
+"Instal·la'l com a app per veure els agents en viu.":["Instálalo como app para ver los agentes en directo.","Install it as an app to see the agents live.","Installez-le comme app pour voir les agents en direct.","Installiere es als App, um die Agenten live zu sehen.","アプリとしてインストールすると、エージェントをライブで確認できます。"],
+"Instal·la":["Instalar","Install","Installer","Installieren","インストール"],
+"L'app instal·lada mostra els agents en viu.":["La app instalada muestra los agentes en directo.","The installed app shows the agents live.","L'app installée affiche les agents en direct.","Die installierte App zeigt die Agenten live.","インストール済みのアプリでエージェントをライブ表示できます。"],
+"Obre l'app":["Abrir la app","Open the app","Ouvrir l'app","App öffnen","アプリを開く"]
+}</script>
 <script>
 {
 const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',world=$('world'),svg=world.firstElementChild;
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches,small=()=>innerWidth<=760;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),num=t=>Number(t)||0;
-const ago=s=>{s=Math.max(0,Math.round(s));return s<60?s+' s':s<3600?Math.floor(s/60)+' min':s<86400?Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min':Math.floor(s/86400)+' d'};
-const el=t=>`<span data-t="${num(t)}"></span>`,plural=(n,a,b)=>n+' '+(n===1?a:b);
-const at=t=>{const d=new Date(num(t)*1000),h=d.toLocaleTimeString('ca',{hour:'2-digit',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?h:d.getDate()+'/'+(d.getMonth()+1)+' '+h};
-const pname=p=>esc(p==='altres'?'Sense projecte':p);
+/* Els textos en català són la clau; les traduccions són a #texts, en l'ordre es, en, fr, de, ja (tools/strings.py ho comprova) */
+const LANGS=['es','en','fr','de','ja','ca'],TX=JSON.parse($('texts').textContent),LANG=[window.LANG,...navigator.languages||[navigator.language]].map(l=>String(l).slice(0,2)).find(l=>LANGS.includes(l))||'en';
+const LOC=(navigator.languages||[]).find(l=>l.slice(0,2)===LANG)||LANG,PC=LANG==='en'||LANG==='ja'?'%':' %';
+const tr=(k,...v)=>(TX[k]?.[LANGS.indexOf(LANG)]??k).replace(/\{(\d)\}/g,(_,i)=>v[i]);
+const trn=(one,many,n,...v)=>tr(LANG!=='ja'&&(LANG==='fr'?n<2:n===1)?one:many,n,...v),join=(...l)=>l.filter(Boolean).join(LANG==='ja'?'、':', ');
+document.documentElement.lang=LANG;document.querySelectorAll('[data-l]').forEach(e=>{if(e.ariaLabel)e.ariaLabel=tr(e.ariaLabel);else e.textContent=tr(e.textContent)});
+const ago=s=>{s=Math.max(0,Math.round(s));return s<60?tr('{0} s',s):s<3600?tr('{0} min',Math.floor(s/60)):s<86400?tr('{0} h {1} min',Math.floor(s/3600),Math.floor(s%3600/60)):tr('{0} d',Math.floor(s/86400))};
+const el=t=>`<span data-t="${num(t)}"></span>`;
+const at=t=>{const d=new Date(num(t)*1000),h=d.toLocaleTimeString(LOC,{hour:LANG==='en'?'numeric':'2-digit',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?h:d.toLocaleDateString(LOC,{day:'numeric',month:'numeric'})+' '+h};
+const pname=p=>esc(p==='altres'?tr('Sense projecte'):p);
 const slug=s=>String(s||'altres').toLowerCase().replace(/[^a-z0-9]+/g,'-');
 const COL=['#1769e0','#d6246e','#0a7d4c','#c2491d','#7b3fe4','#0b7a88','#9a5a08','#9c2fae','#56740f','#b23434','#4a5fc1','#7a4b3a'],cmap={};
 function color(p){p=p||'altres';if(cmap[p])return cmap[p];let h=0;for(const c of p)h=(h*31+c.charCodeAt())>>>0;const u=Object.values(cmap);let i=h%COL.length;for(let k=0;k<COL.length&&u.includes(COL[i]);k++)i=(i+1)%COL.length;return cmap[p]=COL[i]}
-const K={read:['Lectures','#1769e0','M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z'],edit:['Edicions','#7b3fe4','M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'],run:['Ordres','#4d5673','M5 7l5 5-5 5M13 17h6'],web:['Web','#0b7a88','M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],sub:['Altres agents','#d6246e','M6 4v6a4 4 0 0 0 4 4h8M14 10l4 4-4 4M6 14v6'],tool:['Eines','#86640a','M14 6a4 4 0 0 0-5 5l-5 5 3 3 5-5a4 4 0 0 0 5-5l-2 2-3-3z'],pub:['Publicacions','#c2491d','M12 16V4M7 9l5-5 5 5M4 20h16'],ask:['Preguntes','#0a7d4c','M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 18v.01']};
+const K={read:[tr('Lectures'),'#1769e0','M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z'],edit:[tr('Edicions'),'#7b3fe4','M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'],run:[tr('Ordres'),'#4d5673','M5 7l5 5-5 5M13 17h6'],web:['Web','#0b7a88','M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],sub:[tr('Altres agents'),'#d6246e','M6 4v6a4 4 0 0 0 4 4h8M14 10l4 4-4 4M6 14v6'],tool:[tr('Eines'),'#86640a','M14 6a4 4 0 0 0-5 5l-5 5 3 3 5-5a4 4 0 0 0 5-5l-2 2-3-3z'],pub:[tr('Publicacions'),'#c2491d','M12 16V4M7 9l5-5 5 5M4 20h16'],ask:[tr('Preguntes'),'#0a7d4c','M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 18v.01']};
 const kind=k=>K[k]||K.tool,ico=k=>`<span class="ic" style="--k:${kind(k)[1]}"><svg viewBox="0 0 24 24"><path d="${kind(k)[2]}"/></svg></span>`;
-const ST={working:'Treballant',background:'En marxa',waiting:"T'espera",done:'Acabat',closed:'Tancada'},shut=a=>a.status==='closed',idle=a=>a.status==='waiting'||a.status==='done'||shut(a),TC={Claude:'#c2603a',Codex:'#0b7a68',Gemini:'#2f62d8',opencode:'#6b5b95'},badge=a=>`<em class="tl" style="--t:${TC[a.tool]||'#5a6178'}">${esc(a.tool||'Claude')}</em>`,RS={running:'En marxa',planned:'Previst',ok:'Correcte',done:'Sense confirmar',fail:'Ha fallat',stopped:'Aturat'};
-const DST={ota:['OTA','Actualització directa'],ios:['App Store','TestFlight i producció'],android:['Google Play','Proves i producció']};
-const live=r=>r.status==='running'||r.status==='planned',what=r=>r.kind==='ota'?'OTA':r.kind==='build'?'Build '+({ios:'iOS',android:'Android'}[r.platform]||'iOS i Android'):({ios:'App Store',android:'Google Play'}[r.platform]||'Stores');
+const ST={working:tr('Treballant'),background:tr('En marxa'),waiting:tr("T'espera"),done:tr('Acabat'),closed:tr('Tancada')},shut=a=>a.status==='closed',idle=a=>a.status==='waiting'||a.status==='done'||shut(a),TC={Claude:'#c2603a',Codex:'#0b7a68',Gemini:'#2f62d8',opencode:'#6b5b95'},badge=a=>`<em class="tl" style="--t:${TC[a.tool]||'#5a6178'}">${esc(a.tool||'Claude')}</em>`,RS={running:tr('En marxa'),planned:tr('Previst'),ok:tr('Correcte'),done:tr('Sense confirmar'),fail:tr('Ha fallat'),stopped:tr('Aturat')};
+const DST={ota:['OTA',tr('Actualització directa')],ios:['App Store',tr('TestFlight i producció')],android:['Google Play',tr('Proves i producció')]};
+const live=r=>r.status==='running'||r.status==='planned',what=r=>r.kind==='ota'?'OTA':r.kind==='build'?({ios:tr('Build iOS'),android:tr('Build Android')}[r.platform]||tr('Build iOS i Android')):({ios:'App Store',android:'Google Play'}[r.platform]||tr('Stores'));
 const dkey=r=>r.kind==='ota'?'ota':r.platform==='android'?'android':'ios',est=s=>s==='running'?'run':s==='planned'?'plan':'old',ncl=s=>s==='running'?'run':s==='planned'?'plan':s==='fail'?'bad':'lite';
-const rst=r=>`<span class="s ${r.status==='ok'?'ok':r.status==='fail'?'er':''}">${RS[r.status]||''}${r.status==='running'?', '+el(r.start):r.status==='planned'?'':', '+at(r.start)}</span>`;
+const rst=r=>`<span class="s ${r.status==='ok'?'ok':r.status==='fail'?'er':''}">${join(RS[r.status],r.status==='running'?el(r.start):r.status!=='planned'&&at(r.start))}</span>`;
 const more=new Set;let snap=null,src='',cur={v:'g'},N=new Map(),E=[],T={x:0,y:0,k:1},off={},clock=0,view=null;
 
 /* ---------- construcció de cada vista ---------- */
 let G;const node=(id,x,y,w,h,o)=>{const n={id,x,y,w,h,cls:'',c:null,...o};G.n.push(n);return n},link=(a,b,c,st,dir='h')=>G.e.push({id:a.id+'>'+b.id,a,b,c,st,dir});
 const zone=(id,x,y,w,h,t,s='')=>node('z-'+id,x,y,w,h,{cls:'zone',html:`<strong>${t}</strong><span class="s">${s}</span>`});
 const A=()=>snap.agents||[],O=()=>A().filter(a=>!shut(a)),Rl=()=>snap.releases||[];
-const Dv=()=>snap.devices?.list||[],DC={iphone:'#1f6fb2',s9:'#7b3fe4'},dc=d=>DC[d.id]||'#0b7a88',old=()=>snap.at-num(snap.devices?.at)>300,dec=(v,n=1)=>num(v).toFixed(n).replace('.',','),deg=d=>d.temp==null?'':dec(d.temp)+' °C',left=t=>`<span data-u="${num(t)}"></span>`;
+const Dv=()=>snap.devices?.list||[],DC={iphone:'#1f6fb2',s9:'#7b3fe4'},dc=d=>DC[d.id]||'#0b7a88',old=()=>snap.at-num(snap.devices?.at)>300,dec=(v,n=1)=>num(v).toLocaleString(LOC,{minimumFractionDigits:n,maximumFractionDigits:n}),deg=d=>d.temp==null?'':dec(d.temp)+' °C',left=t=>`<span data-u="${num(t)}"></span>`;
 const boot=d=>d.sim&&d.lease&&!d.lease.ready;
-const dst=d=>old()?'Sense dades noves':d.sim&&!d.lease?d.error?'No ha pogut arrencar':d.up?'Engegat, lliure':'Apagat, a punt':boot(d)?'Engegant-se':!d.online?'Desconnectat':d.lease?'Li queden '+left(d.lease.until):d.cooling?'Refredant-se':d.external?'En ús sense torn':'Lliure';
-const devHtml=d=>`<strong>${d.temp==null?'':`<em class="${d.cooling?'hot':''}">${deg(d)}</em>`}${esc(d.name)}</strong><span class="s">${d.lease?esc(d.lease.who):d.external?esc(d.external):dst(d)}</span><span class="s">${d.lease?dst(d):''}${d.queue.length?(d.lease?', ':'')+plural(d.queue.length,'esperant','esperant'):''}</span>`;
-const devs=(X,y)=>Dv().forEach((d,i)=>{const n=node('v-'+d.id,X,y+i*96,200,80,{c:dc(d),cls:'dev'+(d.lease&&d.online?' run':''),html:devHtml(d),go:go('v',d.id),tip:d.sim?'Torns':'Torns i rendiment'}),at=id=>id&&G.n.find(q=>q.id==='n-'+id),h=at(d.lease?.aid);if(h)link(h,n,dc(d),'run');d.queue.forEach(q=>{const a=at(q.aid);if(a&&a!==h)link(a,n,dc(d),'plan')})});
-const PF=[['FPS',1,'',60,0],['Fotogrames perduts',2,' %',10,1],['Temps per fotograma (p95)',3,' ms',34,1],['Latència fins a pantalla',4,' ms',34,1],['CPU',5,' %',100,0],['GPU',7,' %',100,0],['RAM',6,' %',100,0]];
+const dst=d=>old()?tr('Sense dades noves'):d.sim&&!d.lease?d.error?tr('No ha pogut arrencar'):d.up?tr('Engegat, lliure'):tr('Apagat, a punt'):boot(d)?tr('Engegant-se'):!d.online?tr('Desconnectat'):d.lease?tr('Li queden {0}',left(d.lease.until)):d.cooling?tr('Refredant-se'):d.external?tr('En ús sense torn'):tr('Lliure');
+const devHtml=d=>`<strong>${d.temp==null?'':`<em class="${d.cooling?'hot':''}">${deg(d)}</em>`}${esc(d.name)}</strong><span class="s">${d.lease?esc(d.lease.who):d.external?esc(d.external):dst(d)}</span><span class="s">${join(d.lease&&dst(d),d.queue.length&&trn('{0} esperant','{0} esperant',d.queue.length))}</span>`;
+const devs=(X,y)=>Dv().forEach((d,i)=>{const n=node('v-'+d.id,X,y+i*96,200,80,{c:dc(d),cls:'dev'+(d.lease&&d.online?' run':''),html:devHtml(d),go:go('v',d.id),tip:d.sim?tr('Torns'):tr('Torns i rendiment')}),at=id=>id&&G.n.find(q=>q.id==='n-'+id),h=at(d.lease?.aid);if(h)link(h,n,dc(d),'run');d.queue.forEach(q=>{const a=at(q.aid);if(a&&a!==h)link(a,n,dc(d),'plan')})});
+const PF=[['FPS',1,'',60,0],[tr('Fotogrames perduts'),2,PC,10,1],[tr('Temps per fotograma (p95)'),3,' ms',34,1],[tr('Latència fins a pantalla'),4,' ms',34,1],['CPU',5,PC,100,0],['GPU',7,PC,100,0],['RAM',6,PC,100,0]];
 function chart(src,[name,col,unit,top,n],o={}){ // un sol valor en el temps; talla la línia on falten lectures
   const p=(src||[]).map(r=>[num(r[0]),r[col]]),ok=p.filter(q=>typeof q[1]==='number'),lo=o.min||0,hi=Math.max(top,Math.ceil(Math.max(0,...ok.map(q=>q[1]))/10)*10),a=p[0]?.[0]||0,b=Math.max(p[p.length-1]?.[0]||1,a+60),X=t=>30+(t-a)/(b-a)*216,Y=v=>62-(v-lo)/(hi-lo)*54,gap=o.gap||150,z=p[p.length-1]?.[1];
   let d='',pr=0,dots='';p.forEach(([t,v],i)=>{if(typeof v!=='number'){pr=0;return}const j=pr&&t-pr<gap,nx=p[i+1];d+=(j?'L':'M')+X(t).toFixed(1)+' '+Y(v).toFixed(1);if(!j&&!(nx&&typeof nx[1]==='number'&&nx[0]-t<gap))dots+=`<circle cx="${X(t).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.5"/>`;pr=t});
-  return {html:`<div class="row"><span class="s" style="font-size:14px">${name}</span><b>${o.stop?'En pausa':typeof z==='number'?dec(z,n)+unit:'–'}</b></div><svg class="ch" viewBox="0 0 250 84" role="img" aria-label="${name}"><line x1="30" x2="250" y1="8" y2="8"/><line x1="30" x2="250" y1="62" y2="62"/><text x="0" y="13">${hi}</text><text x="0" y="66">${lo}</text>${o.cap?`<line class="cap" x1="30" x2="250" y1="${Y(o.cap)}" y2="${Y(o.cap)}"/>`:''}${ok.length?`<path d="${d}"/>${dots}<text x="30" y="81">${at(a)}</text><text x="250" y="81" text-anchor="end">${at(b)}</text>`:'<text x="38" y="40">Encara sense mesures</text>'}</svg>`,act:()=>side(name,ok.length?ok.slice(-30).reverse().map(q=>[at(q[0]),dec(q[1],n)+unit]):[['','Encara sense mesures']])}}
+  return {html:`<div class="row"><span class="s" style="font-size:14px">${name}</span><b>${o.stop?tr('En pausa'):typeof z==='number'?dec(z,n)+unit:'–'}</b></div><svg class="ch" viewBox="0 0 250 84" role="img" aria-label="${name}"><line x1="30" x2="250" y1="8" y2="8"/><line x1="30" x2="250" y1="62" y2="62"/><text x="0" y="13">${hi}</text><text x="0" y="66">${lo}</text>${o.cap?`<line class="cap" x1="30" x2="250" y1="${Y(o.cap)}" y2="${Y(o.cap)}"/>`:''}${ok.length?`<path d="${d}"/>${dots}<text x="30" y="81">${at(a)}</text><text x="250" y="81" text-anchor="end">${at(b)}</text>`:'<text x="38" y="40">'+tr('Encara sense mesures')+'</text>'}</svg>`,act:()=>side(name,ok.length?ok.slice(-30).reverse().map(q=>[at(q[0]),dec(q[1],n)+unit]):[['',tr('Encara sense mesures')]])}}
 const mix=c=>{const t=Object.entries(c||{});return t.length?`<div class="mix">${t.map(([k,v])=>`<i style="flex:${num(v)};background:${kind(k)[1]}"></i>`).join('')}</div>`:''};
 const total=c=>Object.values(c||{}).reduce((a,b)=>a+num(b),0);
-const agentHtml=a=>`<strong>${esc(a.name)}</strong><span class="s">${ST[a.status]||''}, ${shut(a)?at(a.since):el(a.since)}</span><div class="dots">${'<i></i>'.repeat(Math.min(num(a.doneCount),8))}${idle(a)?'':'<i class="now"></i>'}${'<i class="o"></i>'.repeat(Math.min((a.todo||[]).length,6))}${badge(a)}</div>`;
+const agentHtml=a=>`<strong>${esc(a.name)}</strong><span class="s">${join(ST[a.status],shut(a)?at(a.since):el(a.since))}</span><div class="dots">${'<i></i>'.repeat(Math.min(num(a.doneCount),8))}${idle(a)?'':'<i class="now"></i>'}${'<i class="o"></i>'.repeat(Math.min((a.todo||[]).length,6))}${badge(a)}</div>`;
 const cur0=a=>{const d=a.doing||[];return d[d.length-1]||(a.done||[])[(a.done||[]).length-1]};
-const nowHtml=a=>{const t=cur0(a);return idle(a)?`<strong>${a.status==='waiting'?'És el teu torn':'Ha acabat'}</strong><span class="s">${esc(a.said||t?.text||'Espera la primera petició')}</span>${mix(t?.cnt)}`:`<strong>${esc(sx(a.now?.text)||'Pensant')}</strong><span class="s">${esc(t?.text||'')}</span>${mix(t?.cnt)}`};
+const nowHtml=a=>{const t=cur0(a);return idle(a)?`<strong>${a.status==='waiting'?tr('És el teu torn'):tr('Ha acabat')}</strong><span class="s">${esc(a.said||t?.text||tr('Espera la primera petició'))}</span>${mix(t?.cnt)}`:`<strong>${esc(sx(a.now?.text)||tr('Pensant'))}</strong><span class="s">${esc(t?.text||'')}</span>${mix(t?.cnt)}`};
 const go=(v,id)=>()=>open(v,id),term=a=>mac&&a&&!shut(a)&&a.term?()=>mac.postMessage('focus:'+a.id):null;
 function rows(projects,y,X){ // projecte > agent > ara > sortides; retorna on acaba i què va a cada destí
   const D=[];
   for(const p of projects){const c=color(p),y0=y,ag=O().filter(a=>(a.project||'altres')===p),rel=latest(Rl().filter(r=>(r.project||'altres')===p));
-    const pn=node('p-'+slug(p),X[0],y,180,66,{c,cls:'fill',html:`<strong>${pname(p)}</strong><span class="s">${ag.length?plural(ag.length,'agent','agents'):'Sense agents oberts'}</span>`,go:go('p',slug(p)),tip:'Entra al projecte'});
+    const pn=node('p-'+slug(p),X[0],y,180,66,{c,cls:'fill',html:`<strong>${pname(p)}</strong><span class="s">${ag.length?trn('{0} agent','{0} agents',ag.length):tr('Sense agents oberts')}</span>`,go:go('p',slug(p)),tip:tr('Entra al projecte')});
     const outs=(from,list,yy)=>{const b={};list.filter(r=>r.kind!=='store').forEach(r=>{const n=node('r-'+r.id,X[3],yy,200,66,{c,cls:ncl(r.status),html:`<strong>${what(r)}</strong>${rst(r)}`,go:go('r',r.id)});link(from,n,c,est(r.status));if(r.kind==='build')b[r.platform]=n;else D.push([n,'ota',c,est(r.status)]);yy+=82});
-      list.filter(r=>r.kind==='store').forEach(r=>{let n=b[r.platform];if(!n){n=node('r-'+r.id,X[3],yy,200,66,{c,cls:ncl(r.status),html:`<strong>Enviament</strong>${rst(r)}`,go:go('r',r.id)});link(from,n,c,est(r.status));yy+=82}D.push([n,dkey(r),c,est(r.status)])});return yy};
-    for(const a of ag){const w=a.status==='waiting',fi=idle(a),an=node('a-'+a.id,X[1],y,230,82,{c,cls:w?'wait':fi?'lite':'',html:agentHtml(a),tip:w&&term(a)?'Vés al seu terminal':'Entra a l\'agent',go:w&&term(a)||go('a',a.id)}),t=cur0(a),tn=node('n-'+a.id,X[2],y,310,82,{c,cls:fi?'lite':'run',html:nowHtml(a),go:t?go('t',a.id+'-'+t.id):go('a',a.id)}),s=fi?'old':'run';
+      list.filter(r=>r.kind==='store').forEach(r=>{let n=b[r.platform];if(!n){n=node('r-'+r.id,X[3],yy,200,66,{c,cls:ncl(r.status),html:`<strong>${tr('Enviament')}</strong>${rst(r)}`,go:go('r',r.id)});link(from,n,c,est(r.status));yy+=82}D.push([n,dkey(r),c,est(r.status)])});return yy};
+    for(const a of ag){const w=a.status==='waiting',fi=idle(a),an=node('a-'+a.id,X[1],y,230,82,{c,cls:w?'wait':fi?'lite':'',html:agentHtml(a),tip:w&&term(a)?tr('Vés al seu terminal'):tr("Entra a l'agent"),go:w&&term(a)||go('a',a.id)}),t=cur0(a),tn=node('n-'+a.id,X[2],y,310,82,{c,cls:fi?'lite':'run',html:nowHtml(a),go:t?go('t',a.id+'-'+t.id):go('a',a.id)}),s=fi?'old':'run';
       link(pn,an,c,s);link(an,tn,c,s);y=Math.max(y+98,outs(tn,rel.filter(r=>r.aid===a.id),y))}
     y=Math.max(y,outs(pn,rel.filter(r=>!ag.some(a=>a.id===r.aid)),y),y0+82);pn.y=y0+Math.max(0,(ag.length*98-16-66)/2);y+=24}
   return [y,D]}
 function latest(l){const s=new Set;return l.filter(r=>{const k=r.kind+r.platform;if(s.has(k))return live(r);s.add(k);return live(r)||snap.at-r.start<12*3600}).slice(0,6)}
-function recents(l,y,t='Sessions recents'){if(!l.length)return 0;l=[...l].sort((a,b)=>b.since-a.since);const h=Math.ceil(l.length/4)*104;zone('rec',-24,y-80,1418,h+90,t,'Ja tancades. Clica-les per veure què van fer');l.forEach((a,i)=>node('a-'+a.id,(i%4)*346,y+Math.floor(i/4)*104,330,84,{c:color(a.project),cls:'lite',html:`<strong>${esc(a.name)}</strong><span class="s">${pname(a.project||'altres')}, ${at(a.since)}</span><div class="dots"><span class="s">${plural(num(a.doneCount),'tasca feta','tasques fetes')}</span>${badge(a)}</div>`,go:go('a',a.id)}));return l.length}
-function dests(D,X,y0,y1){Object.entries(DST).forEach(([k,[t,s]],i)=>{const m=D.filter(d=>d[1]===k),r=m.filter(d=>d[2]&&d[3]==='run').length;const n=node('d-'+k,X,y0+(i+.5)*(y1-y0)/3-40,200,72,{cls:'dst',c:'#596078',html:`<strong>${t}</strong><span class="s">${r?plural(r,'en marxa','en marxa'):s}</span>`,go:go('d',k)});const seen=new Set;m.forEach(([a,,c,st])=>{if(!seen.has(a.id)){seen.add(a.id);link(a,n,c,st)}})})}
-const card=(a,t,o={})=>({html:`<div class="m" style="--l:${o.l||2}">${esc(t.text)}</div><span class="s" style="margin-top:5px">${o.sub||'Feta a les '+at(t.t)}${total(t.cnt)?', '+plural(total(t.cnt),'pas','passos'):''}</span>${mix(t.cnt)}`,go:go('t',a.id+'-'+t.id)});
-const TN={ListAgents:'Mira els altres agents',ToolSearch:'Carrega eines',SendMessage:'Escriu a un altre agent',TaskStop:'Atura una ordre',Skill:'Obre una guia',AskUserQuestion:'Et fa una pregunta',CronCreate:'Programa una tasca',CronDelete:'Treu una tasca programada',CronList:'Mira les tasques programades'},sx=t=>TN[t]||t;
-const stepHtml=(s,run)=>`<div class="st">${ico(s.k)}<div><div class="m" style="--l:2;font-size:14px">${esc(sx(s.text))}</div><span class="s ${s.bad?'er':''}">${s.bad?'Error, ':''}${run?el(s.t):s.end?ago(num(s.end)-num(s.t)):at(s.t)}</span></div></div>`;
-const stepInfo=(s,run)=>()=>side(sx(s.text),[['Tipus',kind(s.k)[0]],['Hora',at(s.t)],['Durada',run?'Encara en marxa':s.end?ago(s.end-s.t):'Sense dades'],['Resultat',run?'':s.bad?'Ha tornat un error':'Acabat']]);
+function recents(l,y,t=tr('Sessions recents')){if(!l.length)return 0;l=[...l].sort((a,b)=>b.since-a.since);const h=Math.ceil(l.length/4)*104;zone('rec',-24,y-80,1418,h+90,t,tr('Ja tancades. Clica-les per veure què van fer'));l.forEach((a,i)=>node('a-'+a.id,(i%4)*346,y+Math.floor(i/4)*104,330,84,{c:color(a.project),cls:'lite',html:`<strong>${esc(a.name)}</strong><span class="s">${join(pname(a.project||'altres'),at(a.since))}</span><div class="dots"><span class="s">${trn('{0} tasca feta','{0} tasques fetes',num(a.doneCount))}</span>${badge(a)}</div>`,go:go('a',a.id)}));return l.length}
+function dests(D,X,y0,y1){Object.entries(DST).forEach(([k,[t,s]],i)=>{const m=D.filter(d=>d[1]===k),r=m.filter(d=>d[2]&&d[3]==='run').length;const n=node('d-'+k,X,y0+(i+.5)*(y1-y0)/3-40,200,72,{cls:'dst',c:'#596078',html:`<strong>${t}</strong><span class="s">${r?trn('{0} en marxa','{0} en marxa',r):s}</span>`,go:go('d',k)});const seen=new Set;m.forEach(([a,,c,st])=>{if(!seen.has(a.id)){seen.add(a.id);link(a,n,c,st)}})})}
+const card=(a,t,o={})=>({html:`<div class="m" style="--l:${o.l||2}">${esc(t.text)}</div><span class="s" style="margin-top:5px">${join(o.sub||tr('Feta a les {0}',at(t.t)),total(t.cnt)&&trn('{0} pas','{0} passos',total(t.cnt)))}</span>${mix(t.cnt)}`,go:go('t',a.id+'-'+t.id)});
+const TN={ListAgents:tr('Mira els altres agents'),ToolSearch:tr('Carrega eines'),SendMessage:tr('Escriu a un altre agent'),TaskStop:tr('Atura una ordre'),Skill:tr('Obre una guia'),AskUserQuestion:tr('Et fa una pregunta'),CronCreate:tr('Programa una tasca'),CronDelete:tr('Treu una tasca programada'),CronList:tr('Mira les tasques programades')},sx=t=>TN[t]||t;
+const stepHtml=(s,run)=>`<div class="st">${ico(s.k)}<div><div class="m" style="--l:2;font-size:14px">${esc(sx(s.text))}</div><span class="s ${s.bad?'er':''}">${join(s.bad&&tr('Error'),run?el(s.t):s.end?ago(num(s.end)-num(s.t)):at(s.t))}</span></div></div>`;
+const stepInfo=(s,run)=>()=>side(sx(s.text),[[tr('Tipus'),kind(s.k)[0]],[tr('Hora'),at(s.t)],[tr('Durada'),run?tr('Encara en marxa'):s.end?ago(s.end-s.t):tr('Sense dades')],[tr('Resultat'),run?'':s.bad?tr('Ha tornat un error'):tr('Acabat')]]);
 const V={
 g(){const ps=[...new Set([...O().map(a=>a.project||'altres'),...Rl().filter(r=>live(r)||snap.at-r.start<12*3600).map(r=>r.project||'altres')])],has=p=>O().some(a=>(a.project||'altres')===p),w=p=>A().some(a=>(a.project||'altres')===p&&a.status==='waiting');
   ps.sort((a,b)=>has(b)-has(a)||w(b)-w(a)||a.localeCompare(b));const X=[0,240,530,900,1170];let [y,D]=rows(ps,0,X);const dy=ps.length?Math.max(270,Math.min(y,900)):0;if(ps.length)dests(D,X[4],0,Dv().length?dy:Math.min(y,900));if(Dv().length){devs(X[4],dy+10);y=Math.max(y,dy+Dv().length*96)}const n=recents(A().filter(shut),y?y+110:80);return ps.length||n||Dv().length?{path:[]}:null},
 p(id){const p=[...A().map(a=>a.project||'altres'),...Rl().map(r=>r.project||'altres')].find(x=>slug(x)===id);if(!p)return null;const X=[0,240,530,900,1170],[y,D]=rows([p],60,X);dests(D,X[4],0,Math.max(y,300));
   const c=color(p),all=Rl().filter(r=>(r.project||'altres')===p);let yy=Math.max(y,300)+40;const y0=yy;yy+=64;const g={};[...all].reverse().forEach(r=>(g[what(r)]=g[what(r)]||[]).push(r));
-  const rc=A().filter(a=>shut(a)&&(a.project||'altres')===p);if(rc.length){recents(rc,yy+16,'Sessions tancades del projecte');yy+=Math.ceil(rc.length/4)*104+50}const y1=yy-64,z=zone('hist',-24,y1,1420,10,'Historial de sortides','De més antiga a més nova, últims '+(num(snap.days)||3)+' dies');
-  Object.entries(g).forEach(([k,l])=>{const h=node('k-'+slug(k),0,yy,180,66,{c,cls:'fill',html:`<strong>${esc(k)}</strong><span class="s">${plural(l.length,'vegada','vegades')}</span>`});let q=h;l.slice(-7).forEach((r,i)=>{const n=node('h-'+r.id,240+i*165,yy,145,66,{c,cls:ncl(r.status),html:`<strong>${at(r.start)}</strong><span class="s ${r.status==='ok'?'ok':r.status==='fail'?'er':''}">${r.status==='done'?'Acabat':RS[r.status]}</span>`,go:go('r',r.id)});link(q,n,c,est(r.status));q=n});yy+=84});
-  if(!all.length){node('nohist',0,yy,500,50,{cls:'note',html:'Encara no hi ha cap sortida.'});yy+=50}z.h=yy-y1+12;return {path:[[p==='altres'?'Sense projecte':p]]}},
+  const rc=A().filter(a=>shut(a)&&(a.project||'altres')===p);if(rc.length){recents(rc,yy+16,tr('Sessions tancades del projecte'));yy+=Math.ceil(rc.length/4)*104+50}const y1=yy-64,z=zone('hist',-24,y1,1420,10,tr('Historial de sortides'),tr('De més antiga a més nova, últims {0} dies',num(snap.days)||3));
+  Object.entries(g).forEach(([k,l])=>{const h=node('k-'+l[0].kind+l[0].platform,0,yy,180,66,{c,cls:'fill',html:`<strong>${esc(k)}</strong><span class="s">${trn('{0} vegada','{0} vegades',l.length)}</span>`});let q=h;l.slice(-7).forEach((r,i)=>{const n=node('h-'+r.id,240+i*165,yy,145,66,{c,cls:ncl(r.status),html:`<strong>${at(r.start)}</strong><span class="s ${r.status==='ok'?'ok':r.status==='fail'?'er':''}">${r.status==='done'?tr('Acabat'):RS[r.status]}</span>`,go:go('r',r.id)});link(q,n,c,est(r.status));q=n});yy+=84});
+  if(!all.length){node('nohist',0,yy,500,50,{cls:'note',html:tr('Encara no hi ha cap sortida.')});yy+=50}z.h=yy-y1+12;return {path:[[p==='altres'?tr('Sense projecte'):p]]}},
 a(id){const a=A().find(a=>a.id===id);if(!a)return null;const c=color(a.project),w=idle(a),done=[...(a.done||[])].reverse(),doing=a.doing||[],todo=a.todo||[],X=[0,400,850,1230],t=w?done[0]:doing[doing.length-1],H=w?done.slice(1):done;
-  const zs=[zone('h',X[0]-24,-70,348,0,'Historial',plural(num(a.doneCount),'tasca feta','tasques fetes')),zone('n',X[1]-24,-70,398,0,shut(a)||a.status==='done'?'Última tasca':w?'És el teu torn':'Ara',shut(a)?esc(a.tool)+', tancada':a.status==='done'?'Ha acabat, no li cal res':w?"Necessita la teva resposta":'Des de fa ')];if(!w)zs[1].html=`<strong>Ara</strong><span class="s">Des de fa ${el(t?.start||a.since)}</span>`;
-  let hy=14,prev=null;H.slice(0,10).forEach(d=>{const n=node('t-'+d.id,X[0],hy,300,96,{c,cls:'lite',...card(a,d)});if(prev)link(n,prev,c,'old','v');prev=n;hy+=120});if(!H.length){node('noh',X[0],hy,300,40,{cls:'note',html:'Encara no ha acabat cap altra tasca.'});hy+=50}
-  let ny=14,main=null;(w?[]:doing.slice(0,-1)).forEach(d=>{const n=node('t-'+d.id,X[1],ny,350,96,{c,...card(a,d,{sub:'Demanada a les '+at(d.start)})});if(main)link(main,n,c,'run','v');main=n;ny+=120});
-  if(t){const n=node('t-'+t.id,X[1],ny,350,w?190:150,{c,cls:shut(a)||a.status==='done'?'fill':w?'wait':'fill run',...card(a,t,{l:w?2:4,sub:w?'Feta a les '+at(t.t):'Demanada a les '+at(t.start)})});if(w&&a.said)n.html+=`<div class="m" style="--l:4;margin-top:10px;font-weight:400;font-size:14px">${esc(a.said)}</div>`;if(main)link(main,n,c,'run','v');main=n;ny+=n.h+24}
-  else{main=node('t-none',X[1],ny,350,66,{c,html:'<strong>Encara no té cap tasca</strong><span class="s">Espera la primera petició</span>'});ny+=90}
+  const zs=[zone('h',X[0]-24,-70,348,0,tr('Historial'),trn('{0} tasca feta','{0} tasques fetes',num(a.doneCount))),zone('n',X[1]-24,-70,398,0,shut(a)||a.status==='done'?tr('Última tasca'):w?tr('És el teu torn'):tr('Ara'),shut(a)?tr('{0}, tancada',esc(a.tool)):a.status==='done'?tr('Ha acabat, no li cal res'):w?tr('Necessita la teva resposta'):'')];if(!w)zs[1].html=`<strong>${tr('Ara')}</strong><span class="s">${tr('Des de fa {0}',el(t?.start||a.since))}</span>`;
+  let hy=14,prev=null;H.slice(0,10).forEach(d=>{const n=node('t-'+d.id,X[0],hy,300,96,{c,cls:'lite',...card(a,d)});if(prev)link(n,prev,c,'old','v');prev=n;hy+=120});if(!H.length){node('noh',X[0],hy,300,40,{cls:'note',html:tr('Encara no ha acabat cap altra tasca.')});hy+=50}
+  let ny=14,main=null;(w?[]:doing.slice(0,-1)).forEach(d=>{const n=node('t-'+d.id,X[1],ny,350,96,{c,...card(a,d,{sub:tr('Demanada a les {0}',at(d.start))})});if(main)link(main,n,c,'run','v');main=n;ny+=120});
+  if(t){const n=node('t-'+t.id,X[1],ny,350,w?190:150,{c,cls:shut(a)||a.status==='done'?'fill':w?'wait':'fill run',...card(a,t,{l:w?2:4,sub:w?tr('Feta a les {0}',at(t.t)):tr('Demanada a les {0}',at(t.start))})});if(w&&a.said)n.html+=`<div class="m" style="--l:4;margin-top:10px;font-weight:400;font-size:14px">${esc(a.said)}</div>`;if(main)link(main,n,c,'run','v');main=n;ny+=n.h+24}
+  else{main=node('t-none',X[1],ny,350,66,{c,html:`<strong>${tr('Encara no té cap tasca')}</strong><span class="s">${tr('Espera la primera petició')}</span>`});ny+=90}
   if(H.length)link(G.n.find(n=>n.id==='t-'+H[0].id),main,c,w?'old':'run');
   let q=main;const st=(t?.steps||[]).slice(-7);st.forEach((s,i)=>{const run=!w&&!s.end&&i===st.length-1,n=node('s-'+s.id,X[1],ny,350,76,{c:s.bad?'#c62828':c,cls:run?'run':'lite',html:stepHtml(s,run),act:stepInfo(s,run)});link(q,n,c,run?'run':'old','v');q=n;ny+=96});
-  if(total(t?.cnt)>st.length){node('more',X[1],ny-6,350,46,{c,cls:'dst',html:`<strong>Veure els ${total(t.cnt)} passos</strong>`,go:go('t',a.id+'-'+t.id)});ny+=60}
+  if(total(t?.cnt)>st.length){node('more',X[1],ny-6,350,46,{c,cls:'dst',html:`<strong>${tr('Veure els {0} passos',total(t.cnt))}</strong>`,go:go('t',a.id+'-'+t.id)});ny+=60}
   let py=14;const rel=latest(Rl().filter(r=>r.aid===a.id)),jobs=(a.jobs||[]).filter(j=>!rel.some(r=>live(r)&&r.text===j.text)),steps=a.steps||[];
-  zs.push(zone('p',X[2]-24,-70,328,0,'En paral·lel i sortides','Subagents, ordres, builds i enviaments'));
-  jobs.forEach((j,i)=>{const n=node('j-'+num(j.t)+'-'+i,X[2],py,280,76,{c,cls:'run',html:`<strong>${j.kind==='subagent'?'Subagent':'Ordre en segon pla'}</strong><span class="s">${esc(j.text)}</span><span class="s">${el(j.t)}</span>`,act:()=>side(j.text,[['Tipus',j.kind==='subagent'?'Subagent':'Ordre en segon pla'],['En marxa des de',at(j.t)]])});link(main,n,c,'run');py+=94});
+  zs.push(zone('p',X[2]-24,-70,328,0,tr('En paral·lel i sortides'),tr('Subagents, ordres, builds i enviaments')));
+  jobs.forEach((j,i)=>{const n=node('j-'+num(j.t)+'-'+i,X[2],py,280,76,{c,cls:'run',html:`<strong>${j.kind==='subagent'?tr('Subagent'):tr('Ordre en segon pla')}</strong><span class="s">${esc(j.text)}</span><span class="s">${el(j.t)}</span>`,act:()=>side(j.text,[[tr('Tipus'),j.kind==='subagent'?tr('Subagent'):tr('Ordre en segon pla')],[tr('En marxa des de'),at(j.t)]])});link(main,n,c,'run');py+=94});
   rel.forEach(r=>{const n=node('r-'+r.id,X[2],py,280,66,{c,cls:ncl(r.status),html:`<strong>${what(r)}</strong>${rst(r)}`,go:go('r',r.id)});link(main,n,c,est(r.status));py+=84});
-  (snap.processes||[]).filter(p=>p.agent===a.id&&!/^(Build|Enviament|Publicació)/.test(p.label)).slice(0,6).forEach(p=>{const n=node('x-'+num(p.pid),X[2],py,280,66,{c,html:`<strong>${esc(p.label)}</strong><span class="s">Procés ${num(p.pid)}, ${num(p.cpu)}%, ${num(p.mb)} MB</span>`,act:()=>procInfo(p)});link(main,n,c,'run');py+=84});
-  Dv().forEach(d=>{const L=d.lease?.aid===a.id?d.lease:null,i=d.queue.findIndex(q=>q.aid===a.id);if(!L&&i<0)return;const n=node('v-'+d.id,X[2],py,280,66,{c:dc(d),cls:L?'run':'plan',html:`<strong>${L?'Té':'Espera'} ${esc(d.name)}</strong><span class="s">${L?'Li queden '+left(L.until):'Posició '+(i+1)+' de la cua'}</span>`,go:go('v',d.id)});link(main,n,dc(d),L?'run':'plan');py+=84});
-  if(py===14)node('nop',X[2],py,280,40,{cls:'note',html:'Res més en marxa.'}),py+=50;
-  let qy=14;zs.push(zone('q',X[3]-24,-70,328,0,'A la cua',todo.length?plural(todo.length,'petició esperant','peticions esperant'):steps.length?'Passos que s\'ha apuntat':''));q=main;
-  todo.forEach((d,i)=>{const n=node('q-'+i+'-'+slug(d.text).slice(0,20),X[3],qy,280,96,{c,cls:'plan',html:`<div class="m" style="--l:3">${esc(d.text)}</div><span class="s">Afegida a les ${at(d.t)}</span>`,act:()=>side(d.text,[['Estat','A la cua'],['Afegida',at(d.t)]])});link(q,n,c,'plan',q===main?'h':'v');q=n;qy+=120});
+  (snap.processes||[]).filter(p=>p.agent===a.id&&!p.pub).slice(0,6).forEach(p=>{const n=node('x-'+num(p.pid),X[2],py,280,66,{c,html:`<strong>${esc(p.label)}</strong><span class="s">${join(tr('Procés {0}',num(p.pid)),num(p.cpu)+PC,num(p.mb)+' MB')}</span>`,act:()=>procInfo(p)});link(main,n,c,'run');py+=84});
+  Dv().forEach(d=>{const L=d.lease?.aid===a.id?d.lease:null,i=d.queue.findIndex(q=>q.aid===a.id);if(!L&&i<0)return;const n=node('v-'+d.id,X[2],py,280,66,{c:dc(d),cls:L?'run':'plan',html:`<strong>${L?tr('Té {0}',esc(d.name)):tr('Espera {0}',esc(d.name))}</strong><span class="s">${L?tr('Li queden {0}',left(L.until)):tr('Posició {0} de la cua',i+1)}</span>`,go:go('v',d.id)});link(main,n,dc(d),L?'run':'plan');py+=84});
+  if(py===14)node('nop',X[2],py,280,40,{cls:'note',html:tr('Res més en marxa.')}),py+=50;
+  let qy=14;zs.push(zone('q',X[3]-24,-70,328,0,tr('A la cua'),todo.length?trn('{0} petició esperant','{0} peticions esperant',todo.length):steps.length?tr("Passos que s'ha apuntat"):''));q=main;
+  todo.forEach((d,i)=>{const n=node('q-'+i+'-'+slug(d.text).slice(0,20),X[3],qy,280,96,{c,cls:'plan',html:`<div class="m" style="--l:3">${esc(d.text)}</div><span class="s">${tr('Afegida a les {0}',at(d.t))}</span>`,act:()=>side(d.text,[[tr('Estat'),tr('A la cua')],[tr('Afegida'),at(d.t)]])});link(q,n,c,'plan',q===main?'h':'v');q=n;qy+=120});
   steps.filter(s=>s.s!=='completed').forEach((s,i)=>{const n=node('u-'+i,X[3],qy,280,60,{c,cls:s.s==='in_progress'?'run':'plan',html:`<div class="m" style="--l:2;font-size:14px">${esc(s.text)}</div>`});link(q,n,c,'plan',q===main?'h':'v');q=n;qy+=80});
-  if(qy===14){node('noq',X[3],qy,280,60,{cls:'note',html:`${shut(a)?'La sessió és tancada.':a.tool==='Claude'?'La cua és buida. Si li escrius mentre treballa, sortirà aquí.':esc(a.tool)+' no desa la cua, i no es pot mostrar.'}`});qy+=70}
-  const b=Math.max(hy,ny,py,qy)+76;zs.forEach(z=>z.h=b);return {path:[[a.project||'Sense projecte','p',slug(a.project)],[a.name]],focus:X[1]+175}},
+  if(qy===14){node('noq',X[3],qy,280,60,{cls:'note',html:`${shut(a)?tr('La sessió és tancada.'):a.tool==='Claude'?tr('La cua és buida. Si li escrius mentre treballa, sortirà aquí.'):tr('{0} no desa la cua, i no es pot mostrar.',esc(a.tool))}`});qy+=70}
+  const b=Math.max(hy,ny,py,qy)+76;zs.forEach(z=>z.h=b);return {path:[[a.project||tr('Sense projecte'),'p',slug(a.project)],[a.name]],focus:X[1]+175}},
 t(id){const [aid,n]=id.split('-'),a=A().find(a=>a.id===aid);if(!a)return null;const t=[...(a.done||[]),...(a.doing||[])].find(t=>String(t.id)===n);if(!t)return null;const c=color(a.project),run=(a.doing||[]).includes(t),last=run&&cur0(a)===t,all=t.steps||[],n0=total(t.cnt),cols=small()?2:4,S=more.has(id)?all:all.slice(-19),W=270,X0=390;
-  const h=node('t-'+t.id,0,0,330,300,{c,cls:'fill'+(run?' run':''),html:`<span class="s">${run?'En marxa des de les '+at(t.start):'Feta a les '+at(t.t)}</span><div class="m" style="--l:9;margin-top:6px;font-size:17px">${esc(t.text)}</div>`,act:()=>side(t.text,[['Demanada',at(t.start)],['Acabada',run?'':at(t.t)],['Agent',a.name]])});
-  node('leg',0,316,330,150,{cls:'zone',html:`<strong>${plural(n0,'pas','passos')} en ${run?el(t.start):ago(t.t-t.start)}</strong>${mix(t.cnt)}<div class="leg">${Object.entries(t.cnt||{}).map(([k,v])=>`<span><i style="background:${kind(k)[1]}"></i>${kind(k)[0]} ${num(v)}</span>`).join('')}</div>`});
-  let q=h;const hid=n0-S.length,can=all.length>S.length;if(hid>0&&S.length){q=node('hid',X0,0,W-30,70,{c,cls:'plan',html:`<strong>${plural(hid,'pas anterior','passos anteriors')}</strong><span class="s">${can?'Clica per veure\'ls':'Només es guarden els últims'}</span>`,act:can?()=>{more.add(id);draw()}:null});link(h,q,c,'old')}
+  const h=node('t-'+t.id,0,0,330,300,{c,cls:'fill'+(run?' run':''),html:`<span class="s">${run?tr('En marxa des de les {0}',at(t.start)):tr('Feta a les {0}',at(t.t))}</span><div class="m" style="--l:9;margin-top:6px;font-size:17px">${esc(t.text)}</div>`,act:()=>side(t.text,[[tr('Demanada'),at(t.start)],[tr('Acabada'),run?'':at(t.t)],[tr('Agent'),a.name]])});
+  node('leg',0,316,330,150,{cls:'zone',html:`<strong>${trn('{0} pas en {1}','{0} passos en {1}',n0,run?el(t.start):ago(t.t-t.start))}</strong>${mix(t.cnt)}<div class="leg">${Object.entries(t.cnt||{}).map(([k,v])=>`<span><i style="background:${kind(k)[1]}"></i>${kind(k)[0]} ${num(v)}</span>`).join('')}</div>`});
+  let q=h;const hid=n0-S.length,can=all.length>S.length;if(hid>0&&S.length){q=node('hid',X0,0,W-30,70,{c,cls:'plan',html:`<strong>${trn('{0} pas anterior','{0} passos anteriors',hid)}</strong><span class="s">${can?tr("Clica per veure'ls"):tr('Només es guarden els últims')}</span>`,act:can?()=>{more.add(id);draw()}:null});link(h,q,c,'old')}
   const o=hid>0&&S.length?1:0,pos=i=>{const r=Math.floor(i/cols),k=i%cols;return [X0+(r%2?cols-1-k:k)*W,r*104,r]};let i=o,pr=0;
   S.forEach((s,j)=>{const [x,y,r]=pos(i),go1=last&&!s.end&&j===S.length-1,m=node('s-'+s.id,x,y,W-30,74,{c:s.bad?'#c62828':kind(s.k)[1],cls:go1?'run':'lite',html:stepHtml(s,go1),act:stepInfo(s,go1)});link(q,m,c,go1?'run':'old',i&&r!==pr?'v':'h');pr=r;q=m;i++});
-  if(!S.length)node('nos',X0,0,420,60,{cls:'note',html:n0?"D'aquesta tasca només es guarda el resum.":'Encara no ha fet cap pas.'}),i=cols;
-  const [,,r]=pos(i-1),ry=(r+1)*104+(S.length?0:-20),end=node('res',X0,ry,(W*cols)-30,150,{c,cls:run?'plan':'dst',html:`<strong>${run?'Últim missatge':'Resultat'}</strong><div class="m" style="--l:4;margin-top:6px;font-weight:400">${esc(t.said||(run?"L'agent encara no ha dit res.":"L'agent no va deixar cap missatge."))}</div>`,act:()=>side(run?'Últim missatge':'Resultat',[['',t.said||'Sense missatge']])});if(S.length)link(q,end,c,run?'plan':'old','v');
+  if(!S.length)node('nos',X0,0,420,60,{cls:'note',html:n0?tr("D'aquesta tasca només es guarda el resum."):tr('Encara no ha fet cap pas.')}),i=cols;
+  const [,,r]=pos(i-1),ry=(r+1)*104+(S.length?0:-20),end=node('res',X0,ry,(W*cols)-30,150,{c,cls:run?'plan':'dst',html:`<strong>${run?tr('Últim missatge'):tr('Resultat')}</strong><div class="m" style="--l:4;margin-top:6px;font-weight:400">${esc(t.said||(run?tr("L'agent encara no ha dit res."):tr("L'agent no va deixar cap missatge.")))}</div>`,act:()=>side(run?tr('Últim missatge'):tr('Resultat'),[['',t.said||tr('Sense missatge')]])});if(S.length)link(q,end,c,run?'plan':'old','v');
   let ry2=ry+176,x=X0;Rl().filter(r=>r.aid===aid&&num(r.task)===t.id).slice(0,8).forEach(r=>{const m=node('r-'+r.id,x,ry2,W-30,66,{c,cls:ncl(r.status),html:`<strong>${what(r)}</strong>${rst(r)}`,go:go('r',r.id)});link(end,m,c,est(r.status),'v');x+=W;if(x>=X0+W*cols){x=X0;ry2+=84}});
-  return {path:[[a.project||'Sense projecte','p',slug(a.project)],[a.name,'a',a.id],[t.text]]}},
+  return {path:[[a.project||tr('Sense projecte'),'p',slug(a.project)],[a.name,'a',a.id],[t.text]]}},
 r(id){const r=Rl().find(r=>r.id===id);if(!r)return null;const p=r.project||'altres',c=color(p),a=A().find(a=>a.id===r.aid),t=a&&[...(a.done||[]),...(a.doing||[])].find(t=>t.id===num(r.task));
-  const ch=Rl().filter(x=>x.aid===r.aid&&x.start===r.start).sort((x,y)=>x.id<y.id?-1:1);let q=node('p-'+slug(p),0,0,180,82,{c,cls:'fill',html:`<strong>${pname(p)}</strong><span class="s">Projecte</span>`,go:go('p',slug(p))}),x=240;const add=n=>{link(q,n,c,est(r.status));q=n};
-  if(a){add(node('a-'+a.id,x,0,230,82,{c,html:agentHtml(a),go:go('a',a.id)}));x+=290}if(t){add(node('t-'+t.id,x,0,300,96,{c,...card(a,t,{sub:'Demanada a les '+at(t.start)})}));x+=360}
+  const ch=Rl().filter(x=>x.aid===r.aid&&x.start===r.start).sort((x,y)=>x.id<y.id?-1:1);let q=node('p-'+slug(p),0,0,180,82,{c,cls:'fill',html:`<strong>${pname(p)}</strong><span class="s">${tr('Projecte')}</span>`,go:go('p',slug(p))}),x=240;const add=n=>{link(q,n,c,est(r.status));q=n};
+  if(a){add(node('a-'+a.id,x,0,230,82,{c,html:agentHtml(a),go:go('a',a.id)}));x+=290}if(t){add(node('t-'+t.id,x,0,300,96,{c,...card(a,t,{sub:tr('Demanada a les {0}',at(t.start))})}));x+=360}
   const two=ch.length>1&&t?150:0;let first1=two;if(two)x=0;
-  ch.forEach((k,i)=>{const me=k.id===r.id,n=node('r-'+k.id,x,two,230,me?110:82,{c,cls:ncl(k.status)+(me&&k.status!=='planned'?' fill':''),html:`<strong>${what(k)}</strong>${rst(k)}${k.status!=='planned'&&!live(k)&&k.end?`<span class="s">Ha durat ${ago(k.end-k.start)}</span>`:''}`,go:me?null:go('r',k.id),act:me?()=>side(what(k),[['Què és',k.text],['Estat',RS[k.status]],['Començada',at(k.start)],['Agent',k.agent]]):null});link(q,n,c,est(k.status),first1?'v':'h');first1=0;q=n;x+=290});
+  ch.forEach((k,i)=>{const me=k.id===r.id,n=node('r-'+k.id,x,two,230,me?110:82,{c,cls:ncl(k.status)+(me&&k.status!=='planned'?' fill':''),html:`<strong>${what(k)}</strong>${rst(k)}${k.status!=='planned'&&!live(k)&&k.end?`<span class="s">${tr('Ha durat {0}',ago(k.end-k.start))}</span>`:''}`,go:me?null:go('r',k.id),act:me?()=>side(what(k),[[tr('Què és'),k.text],[tr('Estat'),RS[k.status]],[tr('Començada'),at(k.start)],[tr('Agent'),k.agent]]):null});link(q,n,c,est(k.status),first1?'v':'h');first1=0;q=n;x+=290});
   if(ch.some(k=>k.kind!=='build')){const k=dkey([...ch].reverse().find(k=>k.kind!=='build'));{const n=node('d-'+k,x,two,200,72,{cls:'dst',c:'#596078',html:`<strong>${DST[k][0]}</strong><span class="s">${DST[k][1]}</span>`,go:go('d',k)});link(q,n,c,est(ch[ch.length-1].status))}}
-  const L=Rl().filter(k=>(k.project||'altres')===p&&k.kind===r.kind&&k.platform===r.platform).slice(0,10),du=k=>Math.max(1,(live(k)?snap.at:num(k.end)||k.start)-k.start),M=Math.max(...L.map(du));let y=250+two;const z=zone('cmp',-24,170+two,1000,80+L.length*84+10,`${what(r)} de ${esc(p)}: quant ha durat cada vegada`);
-  L.forEach(k=>{const col=k.status==='ok'?'#0a7d4c':k.status==='fail'?'#c62828':k.status==='running'?'#e0a800':'#7d859e';node('c-'+k.id,0,y,950,70,{c:k.id===r.id?c:'#7d859e',cls:k.id===r.id?'':'lite',html:`<div style="display:flex;justify-content:space-between;gap:16px"><strong>${at(k.start)}, ${k.status==='planned'?'encara no ha començat':ago(du(k))}</strong><span class="s">${RS[k.status]}</span></div><div class="bar" style="--b:${col};width:${k.status==='planned'?0:Math.max(1,du(k)/M*100)}%"></div>`,go:k.id===r.id?null:go('r',k.id)});y+=84});
-  return {path:[[p==='altres'?'Sense projecte':p,'p',slug(p)],...(a?[[a.name,'a',a.id]]:[]),[what(r)+' '+at(r.start)]]}},
+  const L=Rl().filter(k=>(k.project||'altres')===p&&k.kind===r.kind&&k.platform===r.platform).slice(0,10),du=k=>Math.max(1,(live(k)?snap.at:num(k.end)||k.start)-k.start),M=Math.max(...L.map(du));let y=250+two;const z=zone('cmp',-24,170+two,1000,80+L.length*84+10,`${tr('{0} de {1}: quant ha durat cada vegada',what(r),esc(p))}`);
+  L.forEach(k=>{const col=k.status==='ok'?'#0a7d4c':k.status==='fail'?'#c62828':k.status==='running'?'#e0a800':'#7d859e';node('c-'+k.id,0,y,950,70,{c:k.id===r.id?c:'#7d859e',cls:k.id===r.id?'':'lite',html:`<div style="display:flex;justify-content:space-between;gap:16px"><strong>${join(at(k.start),k.status==='planned'?tr('encara no ha començat'):ago(du(k)))}</strong><span class="s">${RS[k.status]}</span></div><div class="bar" style="--b:${col};width:${k.status==='planned'?0:Math.max(1,du(k)/M*100)}%"></div>`,go:k.id===r.id?null:go('r',k.id)});y+=84});
+  return {path:[[p==='altres'?tr('Sense projecte'):p,'p',slug(p)],...(a?[[a.name,'a',a.id]]:[]),[what(r)+' '+at(r.start)]]}},
 v(id){const d=Dv().find(d=>d.id===id);if(!d)return null;const c=dc(d),L=d.lease,Q=snap.devices,X=[0,370,650,930],nm=k=>Dv().find(d=>d.id===k)?.name||k;
-  const z=zone('dv',X[0]-24,-70,348,0,'Torn i cua',old()?'Última lectura: '+at(Q.at):plural(d.queue.length,'agent esperant','agents esperant')),pct=L?Math.max(0,Math.min(100,(L.until-snap.at)/Math.max(1,L.until-L.since)*100)):0;
-  let y=14,q=node('v-'+d.id,X[0],y,300,190,{c,cls:'fill'+(L&&d.online?' run':''),html:`<div class="row"><strong>${esc(d.name)}</strong><b>${deg(d)}</b></div><div class="big" style="margin-top:12px">${L&&!boot(d)?left(L.until):dst(d)}</div><span class="s">${boot(d)?'El temps comptarà quan estigui a punt':L?'Torn de '+at(L.since)+' a '+at(L.until):d.cooling?'Tornarà a donar torns a '+num(Q.limits.cool)+' °C':d.external?'Obert des de '+esc(d.external):'Cap agent el fa servir'}</span>${L&&!boot(d)?`<div class="bar" style="--b:#ffffff40"><i style="width:${pct}%"></i></div>`:''}<span class="s" style="margin-top:10px">${d.sim?d.error?esc(d.error):"S'engega i s'apaga sol":`Bateria ${num(d.battery)} %${d.app?', '+esc(d.app):''}`}</span>`});y+=214;
+  const z=zone('dv',X[0]-24,-70,348,0,tr('Torn i cua'),old()?tr('Última lectura: {0}',at(Q.at)):trn('{0} agent esperant','{0} agents esperant',d.queue.length)),pct=L?Math.max(0,Math.min(100,(L.until-snap.at)/Math.max(1,L.until-L.since)*100)):0;
+  let y=14,q=node('v-'+d.id,X[0],y,300,190,{c,cls:'fill'+(L&&d.online?' run':''),html:`<div class="row"><strong>${esc(d.name)}</strong><b>${deg(d)}</b></div><div class="big" style="margin-top:12px">${L&&!boot(d)?left(L.until):dst(d)}</div><span class="s">${boot(d)?tr('El temps comptarà quan estigui a punt'):L?tr('Torn de {0} a {1}',at(L.since),at(L.until)):d.cooling?tr('Tornarà a donar torns a {0} °C',num(Q.limits.cool)):d.external?tr('Obert des de {0}',esc(d.external)):tr('Cap agent el fa servir')}</span>${L&&!boot(d)?`<div class="bar" style="--b:#ffffff40"><i style="width:${pct}%"></i></div>`:''}<span class="s" style="margin-top:10px">${d.sim?d.error?esc(d.error):tr("S'engega i s'apaga sol"):join(tr('Bateria {0}',num(d.battery)+PC),esc(d.app))}</span>`});y+=214;
   const man=(w,o)=>{const a=A().find(a=>a.id===w.aid),n=node(o.id,X[0],y,300,96,{c:a?color(a.project):'#596078',cls:o.cls,html:`<strong>${esc(w.who)}</strong><div class="m" style="--l:2;font-size:14px">${esc(w.task)}</div><span class="s">${o.sub}</span>`,go:a?go('a',a.id):null});link(q,n,c,o.st,'v');q=n;y+=120};
-  if(L)man(L,{id:'lh',cls:'run',st:'run',sub:'Té el torn'});d.queue.forEach((w,i)=>man(w,{id:'lq-'+i,cls:'plan',st:'plan',sub:`Posició ${i+1}, demana ${num(w.min)} min, espera ${el(w.asked)}`}));
-  if(!L&&!d.queue.length){node('lno',X[0],y,300,40,{cls:'note',html:'Ningú no espera.'});y+=50}
+  if(L)man(L,{id:'lh',cls:'run',st:'run',sub:tr('Té el torn')});d.queue.forEach((w,i)=>man(w,{id:'lq-'+i,cls:'plan',st:'plan',sub:tr('Posició {0}, demana {1} min, espera {2}',i+1,num(w.min),el(w.asked))}));
+  if(!L&&!d.queue.length){node('lno',X[0],y,300,40,{cls:'note',html:tr('Ningú no espera.')});y+=50}
   const has=k=>k===1||k===2||k===5||k===6||(id==='iphone'?k===7:k===3||k===4),stop=L&&num(L.paused)>snap.at,C=d.sim?[]:PF.filter(f=>has(f[1]));
-  const zr=zone('pf',X[1]-24,-70,868,0,d.sim?'Aquest Mac':'Rendiment',d.sim?'Un simulador no serveix per mesurar rendiment. Això és el que gasta tot el Mac':stop?esc(L.who)+' mesura pel seu compte: en pausa fins a les '+at(L.paused):id==='iphone'?'Només es mesura mentre algú hi té torn. Pèrdues respecte de 60 per segon':'Els FPS surten quan la imatge es mou. Pèrdues respecte de 60 per segon');
+  const zr=zone('pf',X[1]-24,-70,868,0,d.sim?tr('Aquest Mac'):tr('Rendiment'),d.sim?tr('Un simulador no serveix per mesurar rendiment. Això és el que gasta tot el Mac'):stop?tr('{0} mesura pel seu compte: en pausa fins a les {1}',esc(L.who),at(L.paused)):id==='iphone'?tr('Només es mesura mentre algú hi té torn. Pèrdues respecte de 60 per segon'):tr('Els FPS surten quan la imatge es mou. Pèrdues respecte de 60 per segon'));
   let i=0;const put=(k,o)=>{node(k,X[1+i%3],14+Math.floor(i/3)*146,264,130,{c,cls:'lite',...o});i++};
-  C.forEach(f=>put('pf-'+f[1],chart(d.perf,f,{stop:stop&&(id==='iphone'||f[1]<5)})));if(!d.sim)put('pf-t',chart(d.temp==null?d.temps:[...d.temps,[Q.at,d.temp]],['Temperatura',1,' °C',45,1],{min:20,gap:1300,cap:num(Q.limits.hot)}));
-  if(Q.macHist?.length){const M=[['CPU del Mac',1,' %',100,0],['RAM del Mac',2,' %',100,0]];M.forEach(f=>put('mac-'+f[1],{...chart(Q.macHist,f),c:'#7d859e'}))}
+  C.forEach(f=>put('pf-'+f[1],chart(d.perf,f,{stop:stop&&(id==='iphone'||f[1]<5)})));if(!d.sim)put('pf-t',chart(d.temp==null?d.temps:[...d.temps,[Q.at,d.temp]],[tr('Temperatura'),1,' °C',45,1],{min:20,gap:1300,cap:num(Q.limits.hot)}));
+  if(Q.macHist?.length){const M=[[tr('CPU del Mac'),1,PC,100,0],[tr('RAM del Mac'),2,PC,100,0]];M.forEach(f=>put('mac-'+f[1],{...chart(Q.macHist,f),c:'#7d859e'}))}
   const y1=14+Math.ceil(i/3)*146,h=Math.max(y,y1)+70;z.h=zr.h=h;const y2=h-70+30;
   const ev=(Q.events||[]).filter(e=>e.dev===id).slice(0,6),st=(Q.stats||[]).filter(s=>s.dev===id).map(s=>L&&s.who===L.who?{...s,secs:num(s.secs)+Math.max(0,snap.at-L.since)}:s).sort((a,b)=>b.secs-a.secs).slice(0,6);
   if(L&&!st.some(s=>s.who===L.who))st.unshift({who:L.who,turns:1,secs:snap.at-L.since,wait:0,expired:0,heat:0});
-  const zh=70+Math.max(ev.length,st.length,1)*62;zone('de',X[0]-24,y2,600,zh,'Activitat recent');zone('ds',X[0]+600,y2,614,zh,'Ús per agent',Q.since?'Des de '+at(Q.since):'');
-  ev.forEach((e,i)=>node('ev-'+num(e.at)+'-'+i,X[0],y2+58+i*62,552,52,{c:'#7d859e',cls:'lite',html:`<div class="row"><strong>${esc(e.text)}</strong><span class="s" style="flex:none">${at(e.at)}</span></div>`,act:()=>side(e.text,[['Hora',at(e.at)]])}));
-  st.forEach((s,i)=>node('st-'+i,X[0]+624,y2+62+i*62,566,52,{c:'#7d859e',cls:'lite',html:`<div class="row"><strong>${esc(s.who)}</strong><span class="s" style="flex:none">${plural(num(s.turns),'torn','torns')}, ${ago(s.secs)}</span></div>`,act:()=>side(s.who,[['Torns',String(num(s.turns))],["Temps d'ús",ago(s.secs)],['Espera mitjana',ago(num(s.wait)/Math.max(1,num(s.turns)))],['Torns caducats',String(num(s.expired))],['Aturats per calor',String(num(s.heat))]])}));
-  if(!ev.length)node('noev',X[0],y2+58,500,40,{cls:'note',html:'Encara no hi ha activitat.'});if(!st.length)node('nost',X[0]+624,y2+62,500,40,{cls:'note',html:'Encara no hi ha torns.'});
+  const zh=70+Math.max(ev.length,st.length,1)*62;zone('de',X[0]-24,y2,600,zh,tr('Activitat recent'));zone('ds',X[0]+600,y2,614,zh,tr('Ús per agent'),Q.since?tr('Des de {0}',at(Q.since)):'');
+  ev.forEach((e,i)=>node('ev-'+num(e.at)+'-'+i,X[0],y2+58+i*62,552,52,{c:'#7d859e',cls:'lite',html:`<div class="row"><strong>${esc(e.text)}</strong><span class="s" style="flex:none">${at(e.at)}</span></div>`,act:()=>side(e.text,[[tr('Hora'),at(e.at)]])}));
+  st.forEach((s,i)=>node('st-'+i,X[0]+624,y2+62+i*62,566,52,{c:'#7d859e',cls:'lite',html:`<div class="row"><strong>${esc(s.who)}</strong><span class="s" style="flex:none">${join(trn('{0} torn','{0} torns',num(s.turns)),ago(s.secs))}</span></div>`,act:()=>side(s.who,[[tr('Torns'),String(num(s.turns))],[tr("Temps d'ús"),ago(s.secs)],[tr('Espera mitjana'),ago(num(s.wait)/Math.max(1,num(s.turns)))],[tr('Torns caducats'),String(num(s.expired))],[tr('Aturats per calor'),String(num(s.heat))]])}));
+  if(!ev.length)node('noev',X[0],y2+58,500,40,{cls:'note',html:tr('Encara no hi ha activitat.')});if(!st.length)node('nost',X[0]+624,y2+62,500,40,{cls:'note',html:tr('Encara no hi ha torns.')});
   return {path:[[nm(id)]]}},
 d(k){if(!DST[k])return null;const L=Rl().filter(r=>r.kind!=='build'&&(dkey(r)===k||k==='android'&&r.platform==='all'&&r.kind==='store')),ps=[...new Set(L.map(r=>r.project||'altres'))];let y=0;const D=[];
-  ps.forEach(p=>{const c=color(p),l=L.filter(r=>(r.project||'altres')===p).slice(0,5).reverse(),lo=(snap.lastOta||{})[p];let q=node('p-'+slug(p),0,y,190,66,{c,cls:'fill',html:`<strong>${pname(p)}</strong><span class="s">${k==='ota'&&lo?'Producció: '+at(lo):plural(l.length,'enviament','enviaments')}</span>`,go:go('p',slug(p))});l.forEach((r,i)=>{const n=node('r-'+r.id,250+i*185,y,160,66,{c,cls:ncl(r.status),html:`<strong>${at(r.start)}</strong><span class="s ${r.status==='ok'?'ok':r.status==='fail'?'er':''}">${r.status==='done'?'Acabat':RS[r.status]}</span>`,go:go('r',r.id)});link(q,n,c,est(r.status));q=n});D.push([q,c,est(l[l.length-1].status)]);y+=90});
-  const n=node('d-'+k,1220,Math.max(0,y/2-50),200,80,{cls:'dst',c:'#596078',html:`<strong>${DST[k][0]}</strong><span class="s">${plural(L.length,'enviament','enviaments')}, ${num(snap.days)||3} dies</span>`});D.forEach(([q,c,s])=>link(q,n,c,s));return {path:[[DST[k][0]]]}}
+  ps.forEach(p=>{const c=color(p),l=L.filter(r=>(r.project||'altres')===p).slice(0,5).reverse(),lo=(snap.lastOta||{})[p];let q=node('p-'+slug(p),0,y,190,66,{c,cls:'fill',html:`<strong>${pname(p)}</strong><span class="s">${k==='ota'&&lo?tr('Producció: {0}',at(lo)):trn('{0} enviament','{0} enviaments',l.length)}</span>`,go:go('p',slug(p))});l.forEach((r,i)=>{const n=node('r-'+r.id,250+i*185,y,160,66,{c,cls:ncl(r.status),html:`<strong>${at(r.start)}</strong><span class="s ${r.status==='ok'?'ok':r.status==='fail'?'er':''}">${r.status==='done'?tr('Acabat'):RS[r.status]}</span>`,go:go('r',r.id)});link(q,n,c,est(r.status));q=n});D.push([q,c,est(l[l.length-1].status)]);y+=90});
+  const n=node('d-'+k,1220,Math.max(0,y/2-50),200,80,{cls:'dst',c:'#596078',html:`<strong>${DST[k][0]}</strong><span class="s">${join(trn('{0} enviament','{0} enviaments',L.length),tr('{0} dies',num(snap.days)||3))}</span>`});D.forEach(([q,c,s])=>link(q,n,c,s));return {path:[[DST[k][0]]]}}
 };
 
 /* ---------- dibuix: només toca el que canvia ---------- */
@@ -201,13 +430,13 @@ function draw(){
   const old=new Map(E.map(e=>[e.id,e])),seen=new Set;E=G.e.filter(e=>!seen.has(e.id)&&seen.add(e.id));for(const e of old.values())if(!seen.has(e.id)){e.p.remove();e.dots.forEach(d=>d.remove())}
   for(const e of E){const w=old.get(e.id);e.p=w?.p||svg.appendChild(document.createElementNS(NS,'path'));e.dots=w?.dots||[];e.p.setAttribute('class','e '+e.st);e.p.setAttribute('stroke',e.c);const d=pt(e);if(e.p._d!==d){e.p.setAttribute('d',d);e.p._d=d;e.len=0}else e.len=w?.len||0;
     const want=e.st==='run'&&!still?2:0;while(e.dots.length<want){const c=document.createElementNS(NS,'circle');c.setAttribute('r',5.5);c.setAttribute('fill','#fff');c.setAttribute('stroke',e.c);c.setAttribute('stroke-width',4);svg.append(c);e.dots.push(c)}while(e.dots.length>want)e.dots.pop().remove()}
-  view=m;path(m);{const f=term(cur.v==='a'||cur.v==='t'?A().find(a=>a.id===String(cur.id).split('-')[0]):null);$('ct').hidden=!f;$('ct').onclick=f}$('none').hidden=!!m;if(!m)$('none').textContent=cur.v==='g'?'Ara mateix no hi ha cap agent obert. Obre una sessió de Claude Code, Codex, Gemini o opencode i sortirà aquí.':'Això ja no hi és: potser l\'agent s\'ha tancat. Torna a Tots els agents.';tick()}
+  view=m;path(m);{const f=term(cur.v==='a'||cur.v==='t'?A().find(a=>a.id===String(cur.id).split('-')[0]):null);$('ct').hidden=!f;$('ct').onclick=f}$('none').hidden=!!m;if(!m)$('none').textContent=cur.v==='g'?tr('Ara mateix no hi ha cap agent obert. Obre una sessió de Claude Code, Codex, Gemini o opencode i sortirà aquí.'):tr("Això ja no hi és: potser l'agent s'ha tancat. Torna a Tots els agents.");tick()}
 const key=()=>cur.v+(cur.id||'')+'|';
-function path(m){const l=[['Tots els agents','g'],...(m?.path||[])],h=l.map((x,i)=>`${i?'<i>›</i>':''}<button ${i===l.length-1?'aria-current="page"':`data-v="${x[1]}" data-i="${esc(x[2]||'')}"`}>${esc(x[0])}</button>`).join('');if($('path')._h!==h){$('path').innerHTML=h;$('path')._h=h}}
+function path(m){const l=[[tr('Tots els agents'),'g'],...(m?.path||[])],h=l.map((x,i)=>`${i?'<i>›</i>':''}<button ${i===l.length-1?'aria-current="page"':`data-v="${x[1]}" data-i="${esc(x[2]||'')}"`}>${esc(x[0])}</button>`).join('');if($('path')._h!==h){$('path').innerHTML=h;$('path')._h=h}}
 $('path').onclick=e=>{const b=e.target.closest('[data-v]');if(b)open(b.dataset.v,b.dataset.i)};
 function side(t,l){$('sh').textContent=t;$('sl').replaceChildren(...l.filter(x=>x[1]).map(([k,v,f])=>{const i=document.createElement('li'),b=document.createElement('b');b.textContent=k;i.append(b,v);return i}));$('side').hidden=false}
 $('sx').onclick=()=>$('side').hidden=true;
-const procInfo=p=>side(p.label,[['Projecte',p.project||'Cap'],['Obert des de',at(p.start)],['CPU i memòria',num(p.cpu)+'%, '+num(p.mb)+' MB'],['PID',String(num(p.pid))]]);
+const procInfo=p=>side(p.label,[[tr('Projecte'),p.project||tr('Cap')],[tr('Obert des de'),at(p.start)],[tr('CPU i memòria'),join(num(p.cpu)+PC,num(p.mb)+' MB')],['PID',String(num(p.pid))]]);
 
 /* ---------- càmera i navegació ---------- */
 const app=()=>{world.style.transform=`translate(${T.x}px,${T.y}px) scale(${T.k})`;$('flow').style.backgroundPosition=T.x+'px '+T.y+'px'};
@@ -244,12 +473,12 @@ requestAnimationFrame(frame);
 /* ---------- barra de dalt i dades ---------- */
 function chips(){const w=A().filter(a=>a.status==='waiting'),r=Rl().filter(r=>r.status==='running'),p=snap.processes||[];
   const set=(i,t,f)=>{const b=$(i);b.hidden=!t;if(b.textContent!==t)b.textContent=t||'';b.onclick=f};
-  set('cw',w.length?plural(w.length,"t'espera","t'esperen"):'',()=>{const i=w.findIndex(a=>cur.v==='a'&&a.id===cur.id);open('a',w[(i+1)%w.length].id)});
-  set('cr',r.length?plural(r.length,'sortida en marxa','sortides en marxa'):'',()=>{const i=r.findIndex(a=>cur.v==='r'&&a.id===cur.id);open('r',r[(i+1)%r.length].id)});
-  set('cp',p.length?plural(p.length,'procés','processos'):'',()=>side('Processos oberts',p.map(x=>[(x.project||'Sense projecte')+(A().find(a=>a.id===x.agent)?', '+A().find(a=>a.id===x.agent).name:', fora dels agents'),`${x.label}, ${ago(Date.now()/1000-num(x.start))}, ${num(x.cpu)}%, ${num(x.mb)} MB`])));
-  const l=A().filter(shut);set('cl',l.length?plural(l.length,'recent','recents'):'',()=>{const see=()=>{const z=N.get('z-rec');if(z){world.classList.add('go');T.y=110-z.y*T.k;app();setTimeout(()=>world.classList.remove('go'),300)}};if(cur.v==='g')see();else{open('g');setTimeout(see,700)}});
+  set('cw',w.length?trn("{0} t'espera","{0} t'esperen",w.length):'',()=>{const i=w.findIndex(a=>cur.v==='a'&&a.id===cur.id);open('a',w[(i+1)%w.length].id)});
+  set('cr',r.length?trn('{0} sortida en marxa','{0} sortides en marxa',r.length):'',()=>{const i=r.findIndex(a=>cur.v==='r'&&a.id===cur.id);open('r',r[(i+1)%r.length].id)});
+  set('cp',p.length?trn('{0} procés','{0} processos',p.length):'',()=>side(tr('Processos oberts'),p.map(x=>[join(x.project||tr('Sense projecte'),A().find(a=>a.id===x.agent)?.name||tr('fora dels agents')),join(x.label,ago(Date.now()/1000-num(x.start)),num(x.cpu)+PC,num(x.mb)+' MB')])));
+  const l=A().filter(shut);set('cl',l.length?trn('{0} recent','{0} recents',l.length):'',()=>{const see=()=>{const z=N.get('z-rec');if(z){world.classList.add('go');T.y=110-z.y*T.k;app();setTimeout(()=>world.classList.remove('go'),300)}};if(cur.v==='g')see();else{open('g');setTimeout(see,700)}});
   document.title=(w.length?'('+w.length+') ':'')+"Botview"}
-function tick(){const n=Date.now()/1000;document.querySelectorAll('[data-t]').forEach(e=>{const s=ago(n-e.dataset.t);if(e.textContent!==s)e.textContent=s});document.querySelectorAll('[data-u]').forEach(e=>{const s=ago(e.dataset.u-n);if(e.textContent!==s)e.textContent=s});if(!snap)return;const o=n-num(snap.at),on=o<20;$('live').className=on?'on':'';$('live').lastElementChild.textContent=on?'En viu, '+src:'Dades de fa '+ago(o)}
+function tick(){const n=Date.now()/1000;document.querySelectorAll('[data-t]').forEach(e=>{const s=ago(n-e.dataset.t);if(e.textContent!==s)e.textContent=s});document.querySelectorAll('[data-u]').forEach(e=>{const s=ago(e.dataset.u-n);if(e.textContent!==s)e.textContent=s});if(!snap)return;const o=n-num(snap.at),on=o<20;$('live').className=on?'on':'';$('live').lastElementChild.textContent=on?src:tr('Dades de fa {0}',ago(o))}
 setInterval(tick,1000);
 let first=true;
 function got(s,f){if(!s||!Array.isArray(s.agents)||snap&&num(s.at)<num(snap.at))return;snap=s;src=f;[...new Set(A().map(a=>a.project||'altres'))].sort().forEach(color);chips();if(busy)return;if(first){cur=parse();first=false;draw();fit()}else draw()}
@@ -266,29 +495,29 @@ async function desk(d,db){
     if(!db||busy||Date.now()-lastSend<15000)return;const j=JSON.stringify({...s,at:0});if(j===sent&&Date.now()-lastSend<60000)return;
     busy=true;lastSend=Date.now();try{await db.doc('state/live').set(s);sent=j}catch(e){console.error(e)}busy=false};
   const start=()=>{ask();let buf='',err='';
-    const p=d.childProcess.spawn('/bin/sh',['-c','PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"; exec python3 "$HOME/apps/orama/botview/collector.py" --stream']);
-    p.stdout.on('data',c=>{buf+=c;const l=buf.split('\n');buf=l.pop();const last=l.pop();if(last)try{const s=JSON.parse(last);got(s,'app');relay(slim(s))}catch(e){console.error(e)}});
+    const p=d.childProcess.spawn('/bin/sh',['-c','BOTVIEW_LANG='+LANG+' PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"; export BOTVIEW_LANG PATH; exec python3 "$HOME/apps/orama/botview/collector.py" --stream']);
+    p.stdout.on('data',c=>{buf+=c;const l=buf.split('\n');buf=l.pop();const last=l.pop();if(last)try{const s=JSON.parse(last);got(s,tr('En viu, app'));relay(slim(s))}catch(e){console.error(e)}});
     p.stderr.on('data',c=>err=(err+c).slice(-300));
-    const end=m=>ask("El recol·lector s'ha aturat. "+m,'Torna-ho a provar',start);
+    const end=m=>ask(tr("El recol·lector s'ha aturat. {0}",m),tr('Torna-ho a provar'),start);
     p.on('error',e=>end(e.message));p.on('exit',()=>end(err))};
   const st=await d.permissions.state('full-access').catch(()=>'prompt');
   if(st==='granted')start();
-  else if(st==='denied')ask("L'app no té permís per llegir els agents d'aquest Mac.",'Obre els permisos',()=>d.permissions.manage().then(()=>desk(d,db)).catch(console.error));
-  else ask("Per veure els agents en viu, l'app ha d'executar el recol·lector d'aquest Mac. Només llegeix.",'Connecta',start);
+  else if(st==='denied')ask(tr("L'app no té permís per llegir els agents d'aquest Mac."),tr('Obre els permisos'),()=>d.permissions.manage().then(()=>desk(d,db)).catch(console.error));
+  else ask(tr("Per veure els agents en viu, l'app ha d'executar el recol·lector d'aquest Mac. Només llegeix."),tr('Connecta'),start);
 }
 const mac=window.webkit?.messageHandlers?.agents;
-if(mac){window.agentsData=s=>{ask();got(s,'aquest Mac')};window.agentsError=m=>ask("El recol·lector s'ha aturat. "+m,'Torna-ho a provar',()=>mac.postMessage('restart'));mac.postMessage('ready')}
+if(mac){window.agentsData=s=>{ask();got(s,tr('En viu, aquest Mac'))};window.agentsError=m=>ask(tr("El recol·lector s'ha aturat. {0}",m),tr('Torna-ho a provar'),()=>mac.postMessage('restart'));mac.postMessage('ready')}
 else (async()=>{
   if(['127.0.0.1','localhost'].includes(location.hostname)){
-    const es=new EventSource('/events');es.onmessage=e=>{ask();got(JSON.parse(e.data),'aquest Mac')};es.onerror=()=>ask("El recol·lector no respon. Engega'l amb: python3 collector.py --serve");return}
-  const wait=setTimeout(()=>{if(!snap)$('none').textContent='Encara no ha arribat cap dada.'},10000);
+    const es=new EventSource('/events');es.onmessage=e=>{ask();got(JSON.parse(e.data),tr('En viu, aquest Mac'))};es.onerror=()=>ask(tr("El recol·lector no respon. Engega'l amb: python3 collector.py --serve"));return}
+  const wait=setTimeout(()=>{if(!snap)$('none').textContent=tr('Encara no ha arribat cap dada.')},10000);
   const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
   const dbp=use('db'),d=await use('desktop'),db=await dbp;
   if(d?.fs){desk(d,db);return}
-  if(db)db.doc('state/live').onSnapshot(s=>{clearTimeout(wait);if(s.exists)got(s.data(),"des de l'app del Mac");else $('none').textContent='Encara no ha arribat cap dada.'},e=>{console.error(e);$('none').textContent="No s'han pogut llegir les dades."});
+  if(db)db.doc('state/live').onSnapshot(s=>{clearTimeout(wait);if(s.exists)got(s.data(),tr("En viu, des de l'app del Mac"));else $('none').textContent=tr('Encara no ha arribat cap dada.')},e=>{console.error(e);$('none').textContent=tr("No s'han pogut llegir les dades.")});
   const st=await d?.install?.state().catch(()=>null);
-  if(st==='available')ask("Instal·la'l com a app per veure els agents en viu.",'Instal·la',()=>d.install.request().catch(console.error));
-  else if(st==='installed'&&d.install.open)ask("L'app instal·lada mostra els agents en viu.","Obre l'app",()=>d.install.open().catch(console.error));
+  if(st==='available')ask(tr("Instal·la'l com a app per veure els agents en viu."),tr('Instal·la'),()=>d.install.request().catch(console.error));
+  else if(st==='installed'&&d.install.open)ask(tr("L'app instal·lada mostra els agents en viu."),tr("Obre l'app"),()=>d.install.open().catch(console.error));
 })();
 }
 </script></body></html>

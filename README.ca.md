@@ -7,7 +7,7 @@
 
 <p align="center"><img src="assets/map.png" width="900" alt="Mapa de projectes, agents, passos, builds i telèfons de prova"></p>
 
-App nativa per a Mac, amb finestra i icona a la barra de menús. Les imatges són amb dades inventades.
+App nativa per a Mac, amb finestra i icona a la barra de menús. Segueix l'idioma del Mac: català, castellà, anglès, francès, alemany o japonès, i anglès per a la resta. Les imatges són amb dades inventades.
 
 ## Què fa
 
@@ -81,6 +81,7 @@ python3 collector.py --serve      # el mapa al navegador, a http://127.0.0.1:477
 - `collector.py`: llegeix els agents i escriu JSON. Només amb la biblioteca estàndard.
 - `index.html`: tot el mapa, en un sol fitxer.
 - `Sources/main.swift`: finestra, barra de menús i canvi de pestanya.
+- `python3 tools/strings.py`: comprova que cada text és en els sis idiomes.
 
 ## Altres apps de la família
 

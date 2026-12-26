@@ -20,6 +20,98 @@ IGNORE = os.path.join(SUPPORT, "ignore.txt")  # carpetes de ~/apps que no són p
 DEVICES = os.path.join(APPS, ".device-broker", "state.json")  # torns dels telèfons de prova; opcional
 TICK, DAYS, RECENT, TAIL, PORT = 3, 3, 7, 25_000_000, 4777
 
+# ---------- idioma ----------
+# Els textos en català són la clau; les traduccions van en l'ordre de LANGS (tools/strings.py ho comprova).
+# El que escriuen la persona o els agents no es tradueix mai, i els estats són codis fixos.
+LANGS = ("es", "en", "fr", "de", "ja", "ca")
+LANG = os.environ.get("BOTVIEW_LANG", "")[:2]  # el diu l'app; si no, main() mira el del Mac
+if LANG not in LANGS: LANG = "en"
+TEXTS = {
+    "Llegeix {0}": ["Lee {0}", "Read {0}", "Lit {0}", "Liest {0}", "{0}を読み込み"],
+    "Edita {0}": ["Edita {0}", "Edit {0}", "Modifie {0}", "Bearbeitet {0}", "{0}を編集"],
+    "Edita {0} i {1} més": ["Edita {0} y {1} más", "Edit {0} and {1} more", "Modifie {0} et {1} de plus", "Bearbeitet {0} und {1} weitere", "{0}ほか{1}件を編集"],
+    "Escriu {0}": ["Escribe {0}", "Write {0}", "Écrit {0}", "Schreibt {0}", "{0}を書き込み"],
+    "Executa una ordre": ["Ejecuta un comando", "Run a command", "Exécute une commande", "Führt einen Befehl aus", "コマンドを実行"],
+    "Executa codi": ["Ejecuta código", "Run code", "Exécute du code", "Führt Code aus", "コードを実行"],
+    "Ordre en segon pla": ["Comando en segundo plano", "Background command", "Commande en arrière-plan", "Hintergrundbefehl", "バックグラウンドのコマンド"],
+    "Mira {0}": ["Mira {0}", "Look at {0}", "Regarde {0}", "Sieht {0} an", "{0}を表示"],
+    "Mira una imatge": ["Mira una imagen", "Look at an image", "Regarde une image", "Sieht ein Bild an", "画像を表示"],
+    "Cerca {0}": ["Busca {0}", "Search for {0}", "Recherche {0}", "Sucht {0}", "{0}を検索"],
+    "Cerca al web": ["Busca en la web", "Search the web", "Recherche sur le web", "Sucht im Web", "Webを検索"],
+    "Treballa amb un subagent": ["Trabaja con un subagente", "Work with a subagent", "Travaille avec un sous-agent", "Arbeitet mit einem Subagenten", "サブエージェントと作業"],
+    "Publicació OTA": ["Publicación OTA", "OTA release", "Publication OTA", "OTA-Release", "OTAリリース"],
+    "Build": ["Build", "Build", "Build", "Build", "ビルド"],
+    "Build iOS": ["Build iOS", "iOS build", "Build iOS", "iOS-Build", "iOSビルド"],
+    "Build Android": ["Build Android", "Android build", "Build Android", "Android-Build", "Androidビルド"],
+    "Enviament": ["Envío", "Submission", "Envoi", "Einreichung", "提出"],
+    "Enviament iOS": ["Envío iOS", "iOS submission", "Envoi iOS", "iOS-Einreichung", "iOSの提出"],
+    "Enviament Android": ["Envío Android", "Android submission", "Envoi Android", "Android-Einreichung", "Androidの提出"],
+    "Tests d'Xcode": ["Tests de Xcode", "Xcode tests", "Tests Xcode", "Xcode-Tests", "Xcodeテスト"],
+    "Export d'Expo": ["Export de Expo", "Expo export", "Export Expo", "Expo-Export", "Expoエクスポート"],
+    "Emulador Android": ["Emulador Android", "Android emulator", "Émulateur Android", "Android-Emulator", "Androidエミュレータ"],
+    "Simulador iOS": ["Simulador iOS", "iOS simulator", "Simulateur iOS", "iOS-Simulator", "iOSシミュレータ"],
+    "Servidor web": ["Servidor web", "Web server", "Serveur web", "Webserver", "Webサーバ"],
+    "Sense nom": ["Sin nombre", "No name", "Sans nom", "Ohne Namen", "名前なし"],
+    "{0} obert": ["{0} abierto", "{0} open", "{0} ouvert", "{0} geöffnet", "{0}を起動中"],
+    "{0} (detectat pel procés)": ["{0} (detectado por el proceso)", "{0} (detected from the process)", "{0} (détecté via le processus)", "{0} (am Prozess erkannt)", "{0}(プロセスから検出)"],
+    "Et demana permís per continuar": ["Te pide permiso para continuar", "Asks for your permission to continue", "Vous demande l'autorisation de continuer", "Bittet dich um Erlaubnis, um weiterzumachen", "続けるには許可が必要です"],
+    "T'ha obert una pregunta al terminal": ["Te ha abierto una pregunta en el terminal", "Has a question for you in the terminal", "Vous pose une question dans le terminal", "Hat eine Frage an dich im Terminal", "ターミナルで質問しています"],
+    "Torn per a {0}: {1} ({2} min)": ["Turno para {0}: {1} ({2} min)", "Turn for {0}: {1} ({2} min)", "Tour pour {0} : {1} ({2} min)", "Termin für {0}: {1} ({2} min)", "{0}の番: {1}({2}分)"],
+    "El torn de {0} ha caducat": ["El turno de {0} ha caducado", "{0}'s turn has expired", "Le tour de {0} a expiré", "Der Termin von {0} ist abgelaufen", "{0}の順番が時間切れになりました"],
+    "{0} surt de la cua (no respon)": ["{0} sale de la cola (no responde)", "{0} leaves the queue (not responding)", "{0} quitte la file (ne répond pas)", "{0} verlässt die Warteschlange (antwortet nicht)", "{0}が待機から外れました(応答なし)"],
+    "No s'ha pogut engegar: {0}": ["No se ha podido encender: {0}", "Could not start: {0}", "Démarrage impossible : {0}", "Start fehlgeschlagen: {0}", "起動できませんでした: {0}"],
+    "Massa calent ({0} °C): descansa fins a {1} °C": ["Demasiado caliente ({0} °C): descansa hasta {1} °C", "Too hot ({0} °C): resting until {1} °C", "Trop chaud ({0} °C) : pause jusqu'à {1} °C", "Zu heiß ({0} °C): Pause bis {1} °C", "高温({0} °C): {1} °Cになるまで休止"],
+    "Ja s'ha refredat ({0} °C)": ["Ya se ha enfriado ({0} °C)", "Cooled down ({0} °C)", "Refroidi ({0} °C)", "Abgekühlt ({0} °C)", "温度が下がりました({0} °C)"],
+    "Torn de {0} aturat per temperatura ({1} °C)": ["Turno de {0} detenido por temperatura ({1} °C)", "{0}'s turn stopped by temperature ({1} °C)", "Tour de {0} arrêté par la température ({1} °C)", "Termin von {0} wegen Temperatur gestoppt ({1} °C)", "高温のため{0}の順番を停止({1} °C)"],
+    "Apagat: ningú el feia servir": ["Apagado: nadie lo usaba", "Turned off: nobody was using it", "Éteint : personne ne l'utilisait", "Ausgeschaltet: Niemand hat es genutzt", "停止しました: 使用なし"],
+    "S'ha tancat a mig torn: es torna a engegar": ["Se ha cerrado a medio turno: se vuelve a encender", "Closed in the middle of a turn: starting again", "Fermé en plein tour : redémarrage", "Mitten im Termin beendet: startet neu", "使用中に終了したため再起動します"],
+    "Connectat": ["Conectado", "Connected", "Connecté", "Verbunden", "接続しました"],
+    "Desconnectat": ["Desconectado", "Disconnected", "Déconnecté", "Getrennt", "接続が切れました"],
+    "{0} demana torn: {1}": ["{0} pide turno: {1}", "{0} asks for a turn: {1}", "{0} demande un tour : {1}", "{0} möchte einen Termin: {1}", "{0}が順番を希望: {1}"],
+    "{0} allibera el dispositiu": ["{0} libera el dispositivo", "{0} releases the device", "{0} libère l'appareil", "{0} gibt das Gerät frei", "{0}がデバイスを解放しました"],
+    "{0} allarga el torn fins a les {1}": ["{0} alarga el turno hasta las {1}", "{0} extends the turn until {1}", "{0} prolonge son tour jusqu'à {1}", "{0} verlängert den Termin bis {1}", "{0}が{1}まで延長しました"],
+    "ha trigat massa a arrencar": ["ha tardado demasiado en arrancar", "it took too long to start", "trop long à démarrer", "hat zu lange gebraucht", "起動に時間がかかりすぎました"],
+    "no s'ha pogut crear el simulador": ["no se ha podido crear el simulador", "the simulator could not be created", "le simulateur n'a pas pu être créé", "Simulator konnte nicht erstellt werden", "シミュレータを作成できませんでした"],
+    "Simulador d'iPhone": ["Simulador de iPhone", "iPhone simulator", "Simulateur d'iPhone", "iPhone-Simulator", "iPhoneシミュレータ"],
+    "Emulador d'Android": ["Emulador de Android", "Android emulator", "Émulateur Android", "Android-Emulator", "Androidエミュレータ"],
+    "desconegut": ["desconocido", "unknown", "inconnu", "unbekannt", "不明"],
+}
+def tr(key, *v):
+    return re.sub(r"\{(\d)\}", lambda m: str(v[int(m[1])]), key if LANG == "ca" else TEXTS[key][LANGS.index(LANG)])
+
+def mac_language():
+    """El primer idioma del Mac que tenim, com fa l'app."""
+    try: s = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError): return "en"
+    return next((x for x in re.findall(r"\b([a-z]{2,3})(?:-\w+)*\b", s) if x in LANGS), "en")
+
+# El gestor de torns escriu en català: aquí es reconeixen les seves frases. Una frase nova surt tal com arriba.
+EVENTS = ("Torn per a {0}: {1} ({2} min)",
+          "El torn de {0} ha caducat",
+          "{0} surt de la cua (no respon)",
+          "No s'ha pogut engegar: {0}",
+          "Massa calent ({0} °C): descansa fins a {1} °C",
+          "Ja s'ha refredat ({0} °C)",
+          "Torn de {0} aturat per temperatura ({1} °C)",
+          "Apagat: ningú el feia servir",
+          "S'ha tancat a mig torn: es torna a engegar",
+          "Connectat",
+          "Desconnectat",
+          "{0} demana torn: {1}",
+          "{0} allibera el dispositiu",
+          "{0} allarga el torn fins a les {1}",
+          "ha trigat massa a arrencar",
+          "no s'ha pogut crear el simulador",
+          "Simulador d'iPhone",
+          "Emulador d'Android",
+          "desconegut")
+_events = [(k, re.compile(re.sub(r"\\\{\d\\\}", "(.+?)", re.escape(k)))) for k in EVENTS]
+def device_text(s):
+    for k, r in _events:
+        m = r.fullmatch(s)
+        if m: return tr(k, *((device_text(x) if k.startswith("No s'ha pogut engegar") else x) for x in m.groups()))
+    return s
+
 # ---------- text ----------
 SECRET = re.compile(r"(?i)(-----BEGIN[\s\S]+?-----END[^-]*-----|\b(?:sk|pk|rk|ghp|gho|xox[a-z]|AIza)[-_A-Za-z0-9]{12,}"
                     r"|\beyJ[\w.-]{20,}|(?:password|passwd|contrasenya|contraseña|token|secret|api[_-]?key)\s*[=:]\s*\S+"
@@ -34,12 +126,20 @@ def bare(s): return re.sub(r"\*\*|`|^#+ ", "", s, flags=re.M)
 
 # «Et necessita» de debò: acaba amb una pregunta o diu que li falta alguna cosa teva. «Prova-ho si vols» no ho és.
 NEEDS = re.compile(r"(?i)\b(?:em falt(?:a|en)\b.{0,60}\bte(?:va|ves|us|u)\b|necessito que|espero (?:la teva|el teu)|digue'?m (?:si|quin|què|com)|"
-                   r"necesito que|dime (?:si|qué|cuál|cómo)|i need you to|waiting (?:for|on) you|let me know (?:which|if you want me|whether)|please (?:confirm|choose|provide))")
+                   r"necesito que|dime (?:si|qué|cuál|cómo)|i need you to|waiting (?:for|on) you|let me know (?:which|if you want me|whether)|please (?:confirm|choose|provide)|"
+                   r"j['’]ai besoin (?:que|de (?:vous|toi|votre|vos|ton|ta|tes)\b)|il me (?:manque|faut)\b.{0,60}\b(?:votre|vos|ton|ta|tes)\b|j['’]attends (?:votre|vos|ton|ta|tes)\b|"
+                   r"(?:dites|dis)-moi (?:si|quel|comment|ce que|où)|(?:veuillez|merci de) (?:me )?(?:confirmer|choisir|préciser|indiquer|fournir)|"
+                   r"ich brauche (?:noch )?(?:von (?:dir|ihnen)|deine?[nrms]?|ihre?[nrms]?)\b|mir fehl(?:t|en)\b.{0,60}\b(?:von (?:dir|ihnen)|deine?[nr]?|ihre?[nr]?)\b|"
+                   r"ich warte auf (?:dich|deine?n?|ihre?n?)\b|(?:sag(?:en sie)? mir|lass(?:en sie)? mich wissen|(?:sag|gib)(?: mir)? bescheid),? (?:ob|welche|was|wie|wo)|"
+                   r"bitte (?:bestätig|wähl|entscheid|nenn)\w*)"
+                   r"|か(?:どうか)?(?:を|、)?(?:教えて|お?知らせて?)(?:ください|下さい)"
+                   r"|を(?:教えて|お?知らせて?|選んで|お選び|指定して|入力して|決めて|許可して|承認して)(?:ください|下さい)|(?:返事|返答|返信|回答|承認|許可|指示)(?:を|が)(?:お待ち|待って|必要)")
+ASKS = re.compile(r"[?？]|(?:です|ます|ません|でしょう|ました)か[。\s]*$")  # en japonès, «よろしいですか。» és una pregunta sense signe
 def question(s):
     """El tros del missatge final que demana resposta, o None si l'agent simplement ha acabat."""
     s = re.sub(r"```[\s\S]*?(?:```|\Z)", "", str(s or "")); s = re.sub(r"\]\([^)]*\)|https?://\S+", "", s)
     parts = [p.strip() for p in re.split(r"\n\s*\n", s) if p.strip()]
-    if parts and re.search(r"[?？]", parts[-1]): return clean(bare(parts[-1]), 260)
+    if parts and ASKS.search(parts[-1]): return clean(bare(parts[-1]), 260)
     return next((clean(bare(p), 260) for p in reversed(parts[-3:]) if NEEDS.search(bare(p))), None)
 
 def ts(s):
@@ -270,7 +370,8 @@ class Transcript:
         label = i.get("description") or i.get("skill") or ""
         if not label:
             f = i.get("file_path") or i.get("path")
-            label = {"Read": "Llegeix ", "Edit": "Edita ", "Write": "Escriu "}.get(name, name + " ") + os.path.basename(f) if f else "Executa una ordre" if name == "Bash" else name.split("__")[-1].replace("_", " ")
+            b = os.path.basename(f or "")
+            label = {"Read": tr("Llegeix {0}", b), "Edit": tr("Edita {0}", b), "Write": tr("Escriu {0}", b)}.get(name, name + " " + b) if f else tr("Executa una ordre") if name == "Bash" else name.split("__")[-1].replace("_", " ")
         self.activity = {"text": clean(label, 160), "t": t}
         self.open[uid] = {"text": clean(label, 120), "t": t, "kind": "subagent" if name == "Agent" else "ordre", "probe": probe(cmd)}
         found = releases_in(cmd) if name == "Bash" else []
@@ -309,7 +410,7 @@ class Transcript:
         m = re.search(r"Task #(\w+) created", s)
         if m and uid in self.todos: self.todos[m.group(1)] = self.todos.pop(uid)
         if re.search(r"running in (?:the )?background|Async agent launched|moved to (?:the )?background", s[:600], re.I):
-            self.jobs.setdefault(uid, was or {"text": "Ordre en segon pla", "t": t, "kind": "ordre", "probe": []}); return
+            self.jobs.setdefault(uid, was or {"text": tr("Ordre en segon pla"), "t": t, "kind": "ordre", "probe": []}); return
         self.jobs.pop(uid, None)
         self.finish(uid, t, s, bool(b.get("is_error")))
 
@@ -332,7 +433,7 @@ def short(cmd):
     """Una ordre sense descripció, resumida: sense el cd del davant ni els blocs de codi."""
     c = HEREDOC.sub(" … ", cmd or "").strip()
     c = re.sub(r"^(?:cd\s+(?:'[^'\n]*'|\"[^\"\n]*\"|\S+?)\s*(?:&&|;|\n)\s*|export\s+\S+\s*;\s*|set\s+-\w+\s*;?\s*)+", "", c)
-    return c or "Executa una ordre"
+    return c or tr("Executa una ordre")
 
 def ms(d, k): return d[k] / 1000 if isinstance(d.get(k), (int, float)) else None
 
@@ -356,7 +457,7 @@ class Codex(Transcript):
         elif k in ("task_complete", "turn_aborted"): self.close(t, p.get("last_agent_message")); self.open = {}
         elif k in ("custom_tool_call", "function_call"):
             self.open[p.get("call_id")] = t
-            if p.get("name") not in ("wait", "write_stdin"): self.activity = {"text": "Executa codi", "t": t}
+            if p.get("name") not in ("wait", "write_stdin"): self.activity = {"text": tr("Executa codi"), "t": t}
         elif k in ("custom_tool_call_output", "function_call_output"): self.open.pop(p.get("call_id"), None)
         elif k == "user_message": self.add_prompt(p.get("message") or "", t)
         elif k == "item_completed": self.item(p.get("item") or {}, ms(p, "started_at_ms") or t, ms(p, "completed_at_ms") or t)
@@ -377,12 +478,12 @@ class Codex(Transcript):
                               (i.get("cwd") or "").replace("file://", ""))
         elif k == "FileChange":
             f = [os.path.basename(x) for x in i.get("changes") or {}]
-            self.step(uid, "edit", "Edita " + ", ".join(f[:3]) + (" i %d més" % (len(f) - 3) if len(f) > 3 else ""), t, end, i.get("status") == "failed",
+            self.step(uid, "edit", tr("Edita {0} i {1} més", ", ".join(f[:3]), len(f) - 3) if len(f) > 3 else tr("Edita {0}", ", ".join(f)), t, end, i.get("status") == "failed",
                       where=os.path.dirname(next(iter(i.get("changes") or {}), "")))
         elif k == "McpToolCall": self.step(uid, "tool", "%s: %s" % (i.get("server"), str(i.get("tool")).replace("_", " ")), t, end, i.get("status") == "failed")
-        elif k == "ImageView": self.step(uid, "read", "Mira " + os.path.basename(i.get("path") or "una imatge"), t, end)
-        elif k in ("Extension", "WebSearch"): self.step(uid, "web", "Cerca " + str(i.get("query") or "al web"), t, end)
-        elif k in ("SubAgentActivity", "CollabAgentToolCall"): self.step(uid, "sub", "Treballa amb un subagent", t, end)
+        elif k == "ImageView": self.step(uid, "read", tr("Mira {0}", os.path.basename(i["path"])) if i.get("path") else tr("Mira una imatge"), t, end)
+        elif k in ("Extension", "WebSearch"): self.step(uid, "web", tr("Cerca {0}", i["query"]) if i.get("query") else tr("Cerca al web"), t, end)
+        elif k in ("SubAgentActivity", "CollabAgentToolCall"): self.step(uid, "sub", tr("Treballa amb un subagent"), t, end)
 
 # ---------- Gemini ----------
 KINDS = {"read": "read", "read_file": "read", "read_many_files": "read", "list_directory": "read", "glob": "read", "grep": "read", "list": "read",
@@ -394,7 +495,9 @@ def tool_label(name, a, title=None):
     f = a.get("file_path") or a.get("filePath") or a.get("path") or a.get("dir_path")
     k = KINDS.get(name, "tool")
     if k == "run": return a.get("description") or short(a.get("command"))
-    if k in ("read", "edit") and f: return ("Llegeix " if k == "read" else "Edita ") + os.path.basename(str(f).rstrip("/"))
+    if k in ("read", "edit") and f:
+        b = os.path.basename(str(f).rstrip("/"))
+        return tr("Llegeix {0}", b) if k == "read" else tr("Edita {0}", b)
     return title or a.get("query") or a.get("pattern") or name.replace("_", " ")
 
 class Whole(Transcript):
@@ -520,14 +623,15 @@ def process_kind(c):
     if "GradleDaemon" in c: return ("Gradle (daemon)", None)
     if "GradleWrapperMain" in c: c = "gradlew " + c.split("GradleWrapperMain", 1)[1]
     r = classify(re.sub(r"^(?:\S*/)?(?:node|ruby|bash|sh|npm exec)\s+(?:--\S+\s+)*", "", c))
-    if r: return ({"ota": "Publicació OTA", "build": "Build", "store": "Enviament"}[r[0]] + {"ios": " iOS", "android": " Android"}.get(r[1], ""), r)
-    if re.search(r"\bxcodebuild\b.*\btest", c): return ("Tests d'Xcode", None)
+    if r: return ({"ota": tr("Publicació OTA"), "build": tr("Build"), "store": tr("Enviament"), "build-ios": tr("Build iOS"), "build-android": tr("Build Android"),
+                   "store-ios": tr("Enviament iOS"), "store-android": tr("Enviament Android")}[r[0] if r[0] == "ota" or r[1] == "all" else "-".join(r)], r)
+    if re.search(r"\bxcodebuild\b.*\btest", c): return (tr("Tests d'Xcode"), None)
     m = re.search(r"\bexpo(?:/bin/cli)?\s+(start|export)\b", c)
-    if m: return ("Metro" if m.group(1) == "start" else "Export d'Expo", None)
-    if argv0.startswith("qemu-system"): return ("Emulador Android", None)
-    if c.endswith("/MacOS/Simulator") or "/MacOS/Simulator " in c: return ("Simulador iOS", None)
+    if m: return ("Metro" if m.group(1) == "start" else tr("Export d'Expo"), None)
+    if argv0.startswith("qemu-system"): return (tr("Emulador Android"), None)
+    if c.endswith("/MacOS/Simulator") or "/MacOS/Simulator " in c: return (tr("Simulador iOS"), None)
     if "--headless" in c and "--type=" not in c: return ("Chrome headless", None)
-    if re.search(r"\b(?:vite|next dev|wrangler dev|firebase emulators)\b", c) and argv0 == "node": return ("Servidor web", None)
+    if re.search(r"\b(?:vite|next dev|wrangler dev|firebase emulators)\b", c) and argv0 == "node": return (tr("Servidor web"), None)
     return None
 
 def read_ps():
@@ -619,7 +723,7 @@ class Collector:
         for b, pids in tools.items():
             for pid in pids if b in ONLY_PROCESS else []:
                 born = now - rows[pid]["age"]
-                found.append(("x%d" % pid, None, {"tool": ONLY_PROCESS[b], "name": ONLY_PROCESS[b] + " obert", "cwd": cwd_of(pid), "started": born,
+                found.append(("x%d" % pid, None, {"tool": ONLY_PROCESS[b], "name": tr("{0} obert", ONLY_PROCESS[b]), "cwd": cwd_of(pid), "started": born,
                               "since": born, "status": "background"}))
         for sid, t, d in found:
             home = project_of_dir(d["cwd"])
@@ -627,7 +731,7 @@ class Collector:
             if t and t.hits: proj = max(set(t.hits), key=lambda p: (t.hits.count(p), p == home))
             if t and t.ask and d["status"] in ("done", "background"): d["status"] = "waiting"
             st, off = d["status"], d["status"] == "closed"
-            a = {"id": sid[:8], "tool": d["tool"], "name": clean(d["name"] or "Sense nom", 80), "project": proj, "status": st,
+            a = {"id": sid[:8], "tool": d["tool"], "name": clean(d["name"] or tr("Sense nom"), 80), "project": proj, "status": st,
                  "since": d["since"], "started": d["started"], "term": d.get("term"),
                  "done": [], "doing": [], "todo": [], "jobs": [], "now": None, "said": None, "doneCount": 0}
             if t:
@@ -642,7 +746,7 @@ class Collector:
                 a["jobs"] = [{k: j[k] for k in ("text", "t", "kind")} for j in sorted(t.jobs.values(), key=lambda j: j["t"])[-6:]]
                 a["now"] = t.activity if st in ("working", "background") else None
                 a["said"] = (t.ask if st == "waiting" else None) or t.said or t.summary
-            if d.get("asks"): a["said"] = "Et demana permís per continuar" if "permission" in d["asks"] else "T'ha obert una pregunta al terminal"
+            if d.get("asks"): a["said"] = tr("Et demana permís per continuar") if "permission" in d["asks"] else tr("T'ha obert una pregunta al terminal")
             agents.append(a)
         agents.sort(key=lambda a: a["started"])
         project_of = {a["id"]: a["project"] for a in agents}
@@ -677,7 +781,7 @@ class Collector:
             rid = next((k for k in self.seen if k.startswith("p%d-" % p["pid"])), "p%d-%d" % (p["pid"], p["start"]))
             alive.add(rid)
             self.seen.setdefault(rid, {"id": rid, "uid": None, "kind": kind, "platform": plat, "project": p["project"],
-                                       "text": p["label"] + " (detectat pel procés)", "start": p["start"], "end": None, "status": "running",
+                                       "text": tr("{0} (detectat pel procés)", p["label"]), "start": p["start"], "end": None, "status": "running",
                                        "sid": p["agent"]})
         for rid, r in self.seen.items():
             if rid not in alive and r["status"] == "running": r.update(status="done", end=now)
@@ -702,7 +806,7 @@ class Collector:
         names = {a["id"]: a["name"] for a in agents}
         shown = [{k: r[k] for k in ("id", "kind", "platform", "project", "text", "start", "end", "status")}
                  | {"agent": names.get((r.get("sid") or "")[:8]), "aid": (r.get("sid") or "")[:8], "task": r.get("task")} for r in rel if now - r["start"] < DAYS * 86400][:60]
-        for p in procs: p.pop("rel")
+        for p in procs: p["pub"] = bool(p.pop("rel"))
         procs.sort(key=lambda p: (p["project"] or "~", p["label"], p["pid"]))
 
         last_ota = {}
@@ -745,18 +849,18 @@ def devices(agents, path=DEVICES, points=90):
         out = []
         for k, d in s["devices"].items():
             L = d.get("lease")
-            out.append({f: d.get(f) for f in ("name", "online", "temp", "battery", "cooling", "external", "app")} | {
-                "id": k, "lease": L and who(L) | {"since": L["since"], "until": L["until"], "paused": int(L.get("noPerf") or 0)},
+            out.append({f: d.get(f) for f in ("name", "online", "temp", "battery", "cooling", "app")} | {
+                "id": k, "external": d.get("external") and device_text(d["external"]), "lease": L and who(L) | {"since": L["since"], "until": L["until"], "paused": int(L.get("noPerf") or 0)},
                 "queue": [who(q) | {"min": q["min"], "asked": q["asked"]} for q in d["queue"]],
                 "perf": thin(d.get("perfHist") or []), "temps": thin(d.get("hist") or [])})
         for k, d in (s.get("sims") or {}).items():  # simuladors: sense temperatura, bateria ni rendiment
             L = d.get("lease")
-            out.append({"id": k, "name": d["name"], "sim": True, "online": True, "up": bool(d.get("up")), "error": clean(d.get("error") or "", 160), "temp": None, "battery": None,
+            out.append({"id": k, "name": device_text(d["name"]), "sim": True, "online": True, "up": bool(d.get("up")), "error": clean(device_text(d.get("error") or ""), 160), "temp": None, "battery": None,
                 "cooling": False, "external": None, "app": None, "perf": [], "temps": [],
                 "lease": L and who(L) | {"since": L["since"], "until": L["until"], "ready": bool(L.get("ready")), "paused": 0},
                 "queue": [who(q) | {"min": q["min"], "asked": q["asked"]} for q in d["queue"]]})
         return {"at": s["updated"], "limits": s.get("limits") or {"hot": 40, "cool": 36, "critical": 43}, "list": out,
-                "events": [{"at": e["at"], "dev": e["dev"], "text": clean(e["text"], 200)} for e in s["events"][:20]],
+                "events": [{"at": e["at"], "dev": e["dev"], "text": clean(device_text(e["text"]), 200)} for e in s["events"][:20]],
                 "stats": [{"who": clean(w, 80), "dev": k} | x for w, ds in (s.get("stats") or {}).items() for k, x in ds.items()][:40],
                 "since": s.get("statsSince"), "mac": s.get("mac"), "macHist": thin(s.get("macHist") or [])}
     except (OSError, ValueError, KeyError, TypeError, AttributeError): return None
@@ -799,6 +903,7 @@ def serve():
 
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "--serve"
+    if "BOTVIEW_LANG" not in os.environ: LANG = mac_language()
     if mode == "--once": print(dump(Collector().snapshot()))
     elif mode == "--stream":
         c = Collector()
