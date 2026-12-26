@@ -276,6 +276,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         let login = menu.addItem(withTitle: "Obre en iniciar sessió", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(.separator())
+        Links.shared.items.forEach(menu.addItem)
         menu.addItem(withTitle: "Surt", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     }
 
@@ -301,13 +303,34 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             main.addItem(top)
         }
         func item(_ t: String, _ s: Selector, _ k: String) -> NSMenuItem { NSMenuItem(title: t, action: s, keyEquivalent: k) }
-        add("Botview", [item("Quant a Botview", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), .separator(),
+        add("Botview", [Links.shared.aboutItem, .separator(),
                               item("Amaga", #selector(NSApplication.hide(_:)), "h"), item("Surt", #selector(NSApplication.terminate(_:)), "q")])
         add("Edició", [item("Copia", #selector(NSText.copy(_:)), "c"), item("Selecciona-ho tot", #selector(NSText.selectAll(_:)), "a")])
         add("Finestra", [item("Tanca", #selector(NSWindow.performClose(_:)), "w"), item("Minimitza", #selector(NSWindow.performMiniaturize(_:)), "m"),
                          item("Pantalla completa", #selector(NSWindow.toggleFullScreen(_:)), "f")])
+        add("Ajuda", Links.shared.items)
         NSApp.mainMenu = main
     }
+}
+
+/// Who makes this, where its code is and how to support it.
+@MainActor final class Links: NSObject {
+    static let shared = Links()
+    static let code = URL(string: "https://github.com/Brothapps/botview")!, coffee = URL(string: "https://buy.stripe.com/eVq28qdPi7Mh9o56DX24000")
+    /// The standard window, with the links in the credits.
+    @objc func about() {
+        let p = NSMutableParagraphStyle(); p.alignment = .center; p.lineSpacing = 4
+        let base: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.labelColor, .paragraphStyle: p]
+        let s = NSMutableAttributedString(string: "Codi obert, fet per Brothapps S.L.\n", attributes: base)
+        func link(_ t: String, _ u: URL) { s.append(NSAttributedString(string: t, attributes: base.merging([.link: u]) { $1 })) }
+        link("Codi a GitHub", Self.code); if let c = Self.coffee { s.append(NSAttributedString(string: "\n", attributes: base)); link("Convida'ns a un cafè", c) }
+        NSApp.activate(); NSApp.orderFrontStandardAboutPanel(options: [.credits: s])
+    }
+    @objc func openCode() { NSWorkspace.shared.open(Self.code) }
+    @objc func openCoffee() { if let c = Self.coffee { NSWorkspace.shared.open(c) } }
+    func item(_ t: String, _ a: Selector) -> NSMenuItem { let i = NSMenuItem(title: t, action: a, keyEquivalent: ""); i.target = self; return i }
+    var aboutItem: NSMenuItem { item("Quant a Botview", #selector(about)) }
+    var items: [NSMenuItem] { [item("Codi a GitHub", #selector(openCode))] + (Self.coffee == nil ? [] : [item("Convida'ns a un cafè", #selector(openCoffee))]) }
 }
 
 let app = NSApplication.shared

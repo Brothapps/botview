@@ -3,6 +3,8 @@
 <p align="center">Mira què fan ara mateix els teus agents de programació<br>i salta al que t'espera.</p>
 <p align="center"><a href="README.md">English</a></p>
 
+<p align="center"><a href="https://buy.stripe.com/eVq28qdPi7Mh9o56DX24000"><img src="assets/coffee.ca.svg" width="278" alt="Convida'ns a un cafè"></a></p>
+
 <p align="center"><img src="assets/map.png" width="900" alt="Mapa de projectes, agents, passos, builds i telèfons de prova"></p>
 
 App nativa per a Mac, amb finestra i icona a la barra de menús. Les imatges són amb dades inventades.

@@ -3,6 +3,8 @@
 <p align="center">See what your coding agents are doing right now,<br>and jump to the one that is waiting for you.</p>
 <p align="center"><a href="README.ca.md">Català</a></p>
 
+<p align="center"><a href="https://buy.stripe.com/eVq28qdPi7Mh9o56DX24000"><img src="assets/coffee.svg" width="236" alt="Buy us a coffee"></a></p>
+
 <p align="center"><img src="assets/map.png" width="900" alt="Map of projects, agents, current steps, builds and test phones"></p>
 
 A native Mac app with a window and a menu bar icon. The interface is currently in Catalan only; translations are welcome. The pictures show made-up data.
