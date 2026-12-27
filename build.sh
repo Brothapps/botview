@@ -24,6 +24,7 @@ cp "$WORK/Botview" "$OUT/Contents/MacOS/Botview"
 cp "$WORK/AppIcon.icns" "$OUT/Contents/Resources/"
 cp -R Sources/Resources/*.lproj "$OUT/Contents/Resources/"
 cp -R "$WORK/dist/collector" "$OUT/Contents/Resources/collector"
+mkdir "$OUT/Contents/Resources/turns"; cp turns.py turns-hook.sh collector.py "$OUT/Contents/Resources/turns/"
 python3 tools/font.py --inline "$WORK/font.css" index.html "$OUT/Contents/Resources/index.html"
 cat > "$OUT/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -35,7 +36,7 @@ cat > "$OUT/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Botview</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0.1</string>
+<key>CFBundleShortVersionString</key><string>1.0.2</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>ca</string><string>es</string><string>fr</string><string>de</string><string>ja</string></array>

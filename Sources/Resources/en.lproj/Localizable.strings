@@ -33,3 +33,8 @@
 "Cal tornar a obrir l'app per canviar l'idioma." = "The app has to reopen to change the language.";
 "Torna-la a obrir" = "Reopen";
 "Més tard" = "Later";
+"Compila per torns" = "Take turns to build";
+"Vols que els agents compilin per torns?" = "Should agents take turns to build?";
+"Botview afegirà un avís a la configuració de Claude Code, Codex, Gemini, Copilot i opencode, els que tinguis. Les compilacions noves faran cua perquè el Mac no se saturi. A Codex, l'has d'acceptar un cop amb /hooks." = "Botview will add a hook to the settings of Claude Code, Codex, Gemini, Copilot and opencode, whichever you have. New builds will queue so the Mac does not choke. In Codex, you have to accept it once with /hooks.";
+"Activa-ho" = "Turn on";
+"Alguna eina no s'ha pogut canviar" = "Some tools could not be changed";

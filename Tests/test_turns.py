@@ -1,0 +1,74 @@
+"""La cua de compilacions, amb processos de debò i una carpeta de prova."""
+import json, os, shlex, shutil, signal, subprocess, sys, tempfile, time, unittest
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, R)
+import turns as t
+T = os.path.join(R, "turns.py")
+
+class Queue(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory(); self.log = self.d.name + "/log"; self.env = os.environ | {"BOTVIEW_TURNS": self.d.name + "/t", "BOTVIEW_BUILDS": "1"}; self.env.pop("BOTVIEW_TURN", None)
+        t.DIR = self.env["BOTVIEW_TURNS"]
+    def tearDown(self): self.d.cleanup()
+    def go(self, s): return subprocess.Popen([sys.executable, T, "run", "--", "/bin/bash", "-c", s], env=self.env, stderr=subprocess.DEVNULL, start_new_session=True)
+    def until(self, f):
+        for _ in range(300):
+            if f(): return True
+            time.sleep(0.1)
+        return False
+    def test_one_at_a_time_in_order(self):
+        l = []
+        for n in "abc": l.append(self.go("echo +%s >> %s; sleep 1; echo -%s >> %s" % (n, self.log, n, self.log))); self.assertTrue(self.until(lambda: len(t.tickets()) + sum(p.poll() is not None for p in l) == len(l)))
+        for p in l: self.assertEqual(p.wait(60), 0)
+        with open(self.log) as f: self.assertEqual(f.read().split(), ["+a", "-a", "+b", "-b", "+c", "-c"])
+        self.assertEqual(t.tickets(), [])
+    def test_killed_owner_frees_the_turn(self):
+        a = self.go("exec sleep 5"); self.assertTrue(self.until(lambda: any(x.get("since") for x in t.tickets())))
+        b = self.go("exit 7"); self.assertTrue(self.until(lambda: len(t.tickets()) == 2)); os.kill(a.pid, signal.SIGKILL); a.wait(); self.assertEqual(b.wait(60), 7)
+    def test_leaving_the_queue(self):
+        a = self.go("exec sleep 30"); self.assertTrue(self.until(lambda: any(x.get("since") for x in t.tickets())))
+        b = self.go("true"); self.assertTrue(self.until(lambda: len(t.tickets()) == 2)); time.sleep(1); b.terminate(); b.wait(30); self.assertTrue(self.until(lambda: len(t.tickets()) == 1))
+        a.terminate(); self.assertEqual(a.wait(30), 143); self.assertEqual(t.tickets(), [])
+    def test_inside_a_turn(self): self.assertEqual(self.go("%s %s run -- /bin/bash -c 'exit 3'" % (sys.executable, T)).wait(60), 3)
+    def test_who_starts(self):
+        w = lambda i: {"id": i, "asked": 0}; r = lambda i, s: w(i) | {"since": s}; L, t.LIMIT = t.LIMIT, 2
+        yes, no = lambda: True, lambda: False
+        self.assertTrue(t.may_start("a", [w("a")], 999, no)); self.assertFalse(t.may_start("b", [w("a"), w("b")], 999, yes))
+        self.assertTrue(t.may_start("b", [r("a", 1), w("b")], 999, yes)); self.assertFalse(t.may_start("b", [r("a", 1), w("b")], 999, no)); self.assertFalse(t.may_start("b", [r("a", 990), w("b")], 999, yes))
+        self.assertFalse(t.may_start("c", [r("a", 1), r("b", 1), w("c")], 999, yes)); t.LIMIT = L
+
+class Hook(unittest.TestCase):
+    def test_builds(self):
+        for s in ("cd ~/apps/x && nice ./gradlew assembleRelease", "xcodebuild -scheme A archive", "npx expo export --platform ios", "eas build -p ios --local", "bash scripts/publish-update.sh prod", "./build.sh", "swift build -c release", "npm run build:android", "npx expo run:ios"): self.assertTrue(t.heavy(s), s)
+    def test_the_rest(self):
+        for s in ("ls build", "git commit -m 'gradlew assemble'", "cat build.sh", "eas build -p ios", "eas build:list", "xcodebuild -version", "grep -rn expo export.ts", "npx expo start", "tail -f release.log", "npm run lint", "./gradlew --stop"): self.assertFalse(t.heavy(s), s)
+    def ask(self, d): return subprocess.run([R + "/turns-hook.sh"], input=json.dumps(d), capture_output=True, text=True)
+    def test_every_tool(self):
+        s = "cd /x && ./gradlew assembleRelease --x 'a b'"
+        for d in ({"tool_name": "Bash", "session_id": "12345678-9", "tool_input": {"command": s}}, {"tool_name": "run_shell_command", "session_id": "1", "tool_input": {"command": s}},
+                  {"toolName": "bash", "sessionId": "1", "toolArgs": json.dumps({"command": s})}, {"tool_name": "shell", "tool_input": {"command": ["bash", "-lc", s]}}):
+            r = self.ask(d); self.assertEqual(r.returncode, 2, d); again = r.stderr.split("queue: ", 1)[1].strip()
+            self.assertEqual(shlex.split(again)[-1], s); self.assertEqual(json.loads(r.stdout)["permissionDecision"], "deny"); self.assertIsNone(t.hook({"tool_name": "Bash", "tool_input": {"command": again}}))
+    def test_lets_the_rest_through(self):
+        for d in ({"tool_name": "Bash", "tool_input": {"command": "ls"}}, {"tool_name": "Edit", "tool_input": {"command": "./gradlew assembleRelease"}}, {"toolName": "bash", "toolArgs": "broken expo"}): r = self.ask(d); self.assertEqual((r.returncode, r.stdout), (0, ""), d)
+
+class Switch(unittest.TestCase):
+    def test_on_and_off(self):
+        """Amb una carpeta d'usuari inventada: només toca el que és seu i ho deixa com estava."""
+        with tempfile.TemporaryDirectory() as h:
+            def w(p, s): os.makedirs(os.path.dirname(h + "/" + p), exist_ok=True); open(h + "/" + p, "w").write(s)
+            theirs = {"model": "x", "hooks": {"PreToolUse": [{"matcher": "Edit", "hooks": []}], "Stop": []}}
+            w(".claude/settings.json", json.dumps(theirs)); w(".codex/config.toml", "a=1"); w(".gemini/settings.json", "{ // comentari\n}"); w(".copilot/config.json", "{}"); w(".config/opencode/opencode.json", "{}")
+            go = lambda m: subprocess.run([sys.executable, T, m], env=os.environ | {"HOME": h}, capture_output=True, text=True)
+            read = lambda p: json.load(open(h + "/" + p))
+            for _ in range(2): r = go("on"); self.assertEqual(r.stdout.strip(), "Claude Code, Codex, Copilot, opencode"); self.assertIn("Gemini: not changed", r.stderr)
+            c = read(".claude/settings.json"); self.assertEqual(len(c["hooks"]["PreToolUse"]), 2); self.assertEqual(c["model"], "x"); self.assertEqual(open(h + "/.gemini/settings.json").read(), "{ // comentari\n}")
+            cmd = read(".codex/hooks.json")["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+            self.assertEqual(subprocess.run(["/bin/sh", "-c", cmd], input='{"tool_name":"Bash","tool_input":{"command":"./gradlew assembleRelease"}}', capture_output=True, text=True).returncode, 2)
+            js = h + "/.config/opencode/plugin/botview-turns.js"; node = shutil.which("node")
+            if node:
+                x = "import(%s).then(async m=>{const p=await m.BotviewTurns();for(const c of ['ls','./gradlew assembleRelease'])try{await p['tool.execute.before']({tool:'bash',sessionID:'s'},{args:{command:c}});console.log('ok')}catch(e){console.log(e.message.slice(0,6))}})" % json.dumps("file://" + os.path.realpath(js))
+                self.assertEqual(subprocess.run([node, "-e", x], capture_output=True, text=True).stdout.split(), ["ok", "Builds"])
+            go("off"); self.assertEqual(read(".claude/settings.json"), theirs); self.assertFalse(any(os.path.exists(h + p) for p in ("/.codex/hooks.json", "/.copilot/hooks/botview.json", "/.config/opencode/plugin/botview-turns.js")))
+            self.assertEqual(subprocess.run(["/bin/sh", "-c", cmd], input="{}", capture_output=True, text=True).returncode, 0)
+
+if __name__ == "__main__": unittest.main()

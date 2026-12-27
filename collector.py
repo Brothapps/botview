@@ -9,6 +9,7 @@ import base64, glob, hashlib, json, os, re, subprocess, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
+import turns
 
 HOME = os.path.expanduser("~")
 APPS = os.path.join(HOME, "apps")
@@ -889,7 +890,7 @@ class Collector:
         for f in glob.glob(APPS + "/*/.expo/eoas-last-publish-prod") + glob.glob(APPS + "/*/*/.expo/eoas-last-publish-prod"):
             p = project_in(f)
             if p: last_ota[p] = max(last_ota.get(p, 0), os.path.getmtime(f))
-        return {"v": 1, "at": now, "days": DAYS, "agents": agents, "releases": shown, "processes": procs[:60], "icons": icons, "lastOta": last_ota, "devices": devices(agents)}
+        return {"v": 1, "at": now, "days": DAYS, "agents": agents, "releases": shown, "processes": procs[:60], "icons": icons, "lastOta": last_ota, "turns": build_turns(agents), "devices": devices(agents)}
 
     def codex_names(self, now):
         f = HOME + "/.codex/session_index.jsonl"
@@ -940,6 +941,13 @@ def devices(agents, path=DEVICES, points=90):
                 "stats": [{"who": clean(w, 80), "dev": k} | x for w, ds in (s.get("stats") or {}).items() for k, x in ds.items()][:40],
                 "since": s.get("statsSince"), "mac": s.get("mac"), "macHist": thin(s.get("macHist") or [])}
     except (OSError, ValueError, KeyError, TypeError, AttributeError): return None
+
+def build_turns(agents):
+    """Qui compila i qui s'espera, si els agents fan servir turns.py."""
+    project_of = {a["id"]: a["project"] for a in agents}
+    def who(t): s = t.get("sid") or ""; return next((i for i in (s[:8], s[-8:]) if i in project_of), None)  # Codex es reconeix pel final
+    try: return [{"id": t["id"], "project": project_of.get(who(t)) or project_of_dir(t["cwd"]), "aid": who(t), "cmd": clean(t["cmd"], 160), "asked": t["asked"], "since": t.get("since")} for t in turns.tickets()]
+    except (KeyError, TypeError): return []
 
 def dump(x): return json.dumps(x, ensure_ascii=False, separators=(",", ":"))
 

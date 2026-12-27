@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Turns for heavy work, so that several agents do not build at the same time and choke the Mac.
+
+    turns.py run -- ./gradlew assembleRelease      waits for its turn, runs it, and returns its exit code
+    turns.py list                                  who is building and who is waiting
+    turns.py on | off                              makes Claude Code, Codex, Gemini, Copilot and opencode send their builds here
+    turns.py hook                                  what those tools call before each command (through turns-hook.sh, which is faster)
+
+One build always goes ahead. A second one joins only when the Mac has room for it (BOTVIEW_BUILDS changes the limit).
+There is no server: each turn is a locked file, so it ends by itself if its owner finishes, crashes or is closed."""
+import fcntl, json, os, re, shlex, shutil, signal, subprocess, sys, time
+
+DIR = os.environ.get("BOTVIEW_TURNS") or os.path.expanduser("~/Library/Application Support/Botview/turns")
+LIMIT = max(1, int(os.environ.get("BOTVIEW_BUILDS") or 2))
+SETTLE = 60  # seconds before the load of a build that has just started can be trusted
+
+def alive(path):
+    """A turn is alive while its owner holds the lock. This survives crashes and reused process numbers."""
+    try:
+        with open(path) as f:
+            try: fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB); os.unlink(path); return None
+            except BlockingIOError: return json.load(f)
+    except (OSError, ValueError): return None
+
+def tickets():
+    """Every living turn, in the order they were asked for."""
+    try: names = sorted(n for n in os.listdir(DIR) if n.endswith(".json") and n[0] != ".")
+    except OSError: return []
+    return [t | {"id": n[:-5]} for n, t in ((n, alive(os.path.join(DIR, n))) for n in names) if t]
+
+def room():
+    """Whether the Mac can take one more build next to the one it has."""
+    try: calm = int(subprocess.run(["/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True, timeout=5).stdout or 1) < 2
+    except (OSError, ValueError, subprocess.SubprocessError): calm = True
+    return calm and os.getloadavg()[0] < (os.cpu_count() or 4) * 1.5
+
+def may_start(me, all_, now, fits=room):
+    """First come, first served. The first build never waits for the load, so the queue always moves."""
+    running, waiting = [t for t in all_ if t.get("since")], [t for t in all_ if not t.get("since")]
+    if not waiting or waiting[0]["id"] != me: return False
+    if not running: return True
+    return len(running) < LIMIT and now - max(t["since"] for t in running) > SETTLE and fits()
+
+class Turn:
+    def __init__(self, **what):
+        os.makedirs(DIR, exist_ok=True)
+        self.what = what | {"pid": os.getpid(), "asked": time.time()}
+        self.id = "%020d-%d" % (time.time_ns(), os.getpid()); self.path = os.path.join(DIR, self.id + ".json")
+        hidden = os.path.join(DIR, "." + self.id); self.file = open(hidden, "w+"); fcntl.flock(self.file, fcntl.LOCK_EX)
+        self.save(); os.rename(hidden, self.path)  # nobody sees it before it is locked
+    def save(self): self.file.seek(0); self.file.truncate(); json.dump(self.what, self.file, ensure_ascii=False); self.file.flush()
+    def wait(self, every=2):
+        told = None
+        while True:
+            with open(os.path.join(DIR, ".lock"), "w") as gate:
+                fcntl.flock(gate, fcntl.LOCK_EX); l = tickets()
+                if may_start(self.id, l, time.time()): self.what["since"] = time.time(); self.save(); return
+            ahead = next((i for i, t in enumerate(l) if t["id"] == self.id), 0)
+            if ahead != told: told = ahead; print("Waiting for a turn to build: %d ahead." % ahead, file=sys.stderr, flush=True)
+            time.sleep(every)
+    def end(self):
+        try: os.unlink(self.path)
+        except OSError: pass
+        self.file.close()
+
+def run(args, sid=None):
+    if not args: sys.exit(__doc__)
+    if os.environ.get("BOTVIEW_TURN"): os.execvp(args[0], args)  # already inside a turn
+    text = args[2] if len(args) == 3 and args[1] == "-c" else shlex.join(args)
+    child, turn = None, Turn(cmd=text[:300], cwd=os.getcwd(), sid=sid)
+    def stop(n, _):
+        if child: child.send_signal(n)
+        else: turn.end(); os._exit(128 + n)
+    for n in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(n, stop)
+    try:
+        turn.wait()
+        try: child = subprocess.Popen(["/usr/bin/nice", "-n", "10"] + args, env=os.environ | {"BOTVIEW_TURN": turn.id})
+        except OSError as e: print(e, file=sys.stderr); return 127
+        c = child.wait(); return 128 - c if c < 0 else c
+    finally: turn.end()
+
+MAYBE = re.compile(r"gradle|xcodebuild|\beas|expo|swift|flutter|fastlane|publish|release|build|ota\b", re.I)
+SCRIPT = re.compile(r"(?:^|[-_.])(?:build|release|publish|ota|archive)(?:[-_.]|$)", re.I)
+def heavy(command):
+    """Whether a shell command builds something here. Builds in the cloud do not count."""
+    if not MAYBE.search(command): return False
+    import collector as c
+    s = re.sub(r"'[^']*'|\"[^\"]*\"", "Q", c.HEREDOC.sub("\n", command).replace("\\\n", " "))
+    for seg in re.split(r"\n|;|&&|\|\|?|&(?!\d)|[(){}`]", s):
+        k, x = c.classify(seg), c.PREFIX.sub("", seg.strip()); base = os.path.basename(x.split(" ", 1)[0]) if x else ""
+        if re.search(r"(?:^|\s)(?:--help|-h|--version|-version)\b", x): continue
+        if k and k[0] == "build" and re.match(r"\S*?eas(?:-cli)?(?:@\S+)?\s", x) and "--local" not in x: continue
+        if k and k[0] in ("build", "ota"): return True
+        if re.match(r"\S*expo\s+(?:export|run:)", x) or re.match(r"swift\s+(?:build|test)\b", x) or re.match(r"flutter\s+build\b", x): return True
+        if base == "xcodebuild" and re.search(r"\btest", x): return True
+        if base.endswith(".sh") and SCRIPT.search(base[:-3]) and re.match(r"(?:(?:[A-Za-z_]\w*=\S*|nice(?: -n ?\d+)?|time|nohup|caffeinate(?: -\w+)*|env|exec|bash|sh)\s+)*\S+\.sh\b", seg.strip()): return True
+        if re.match(r"(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?\S*(?:build:|:build|ota|publish|release)", x): return True
+    return False
+
+def hook(d):
+    """The answer to an agent that wants to build: the exact command that waits for its turn. None for anything else.
+    Claude Code, Codex and Gemini send tool_name and tool_input; Copilot sends toolName and toolArgs, which is JSON inside JSON."""
+    i = d.get("tool_input") or d.get("toolArgs") or {}
+    if isinstance(i, str): i = json.loads(i)
+    cmd = i.get("command") or ""
+    if isinstance(cmd, list): cmd = cmd[2] if len(cmd) == 3 and cmd[1] in ("-c", "-lc") else shlex.join(cmd)
+    if (d.get("tool_name") or d.get("toolName") or "").lower() not in ("bash", "shell", "run_shell_command") or "turns.py" in cmd or not heavy(cmd): return None
+    sid = re.sub(r"[^\w-]", "", str(d.get("session_id") or d.get("sessionId") or "")) or "none"
+    return ("Builds on this Mac take turns so it does not choke. Run this instead, in the background or with a long timeout because it may wait in the queue: "
+            + shlex.join(["/usr/bin/python3", os.path.abspath(__file__), "run", "--sid", sid, "--", "/bin/bash", "-c", cmd]))
+
+# ---------- switching it on for every agent tool ----------
+HOME = os.path.expanduser("~")
+TOOLS = os.path.join(HOME, "Library/Application Support/Botview/tools")  # a copy, so it keeps working if the app moves
+FILES = ("turns.py", "turns-hook.sh", "collector.py")
+OPENCODE = """// Written by Botview: builds wait for their turn. Switch it off from the Botview menu.
+import { spawnSync } from "node:child_process"
+export const BotviewTurns = async () => ({
+  "tool.execute.before": async (input, output) => {
+    if (input.tool !== "bash") return
+    const r = spawnSync("/bin/sh", ["-c", %s], { input: JSON.stringify({ tool_name: "bash", session_id: input.sessionID, tool_input: { command: output.args.command } }), encoding: "utf8", timeout: 20000 })
+    if (r.status === 2) throw new Error(r.stderr.trim())
+  },
+})
+"""
+def places():
+    """tool, its folder, the file to change, the event, and the entry to add."""
+    f = shlex.quote(os.path.join(TOOLS, "turns-hook.sh")); go = "if [ -x %s ]; then %s; fi" % (f, f)
+    group = lambda m, s: {"matcher": m, "hooks": [{"type": "command", "command": go, "timeout": s}]}
+    return go, [("Claude Code", ".claude", "settings.json", "PreToolUse", group("Bash", 20)), ("Codex", ".codex", "hooks.json", "PreToolUse", group("^Bash$", 20)),
+                ("Gemini", ".gemini", "settings.json", "BeforeTool", group("run_shell_command", 20000)), ("Copilot", ".copilot", "hooks/botview.json", "preToolUse", {"type": "command", "bash": go, "timeoutSec": 20})]
+
+def put(path, text):
+    path = os.path.realpath(path); os.makedirs(os.path.dirname(path), exist_ok=True)
+    mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o644
+    with open(path + ".botview", "w") as f: f.write(text)
+    os.chmod(path + ".botview", mode); os.replace(path + ".botview", path)
+
+def switch(on):
+    """Adds or removes only Botview's own entries. A file that cannot be understood is left as it is."""
+    here, done = os.path.dirname(os.path.abspath(__file__)), []
+    if on:
+        os.makedirs(TOOLS, exist_ok=True)
+        for n in FILES:
+            if os.path.realpath(os.path.join(here, n)) != os.path.realpath(os.path.join(TOOLS, n)): shutil.copy(os.path.join(here, n), os.path.join(TOOLS, n))
+    go, l = places()
+    for tool, folder, name, event, entry in l:
+        p = os.path.join(HOME, folder, name)
+        if not os.path.isdir(os.path.join(HOME, folder)) or not on and not os.path.exists(p): continue
+        try:
+            old = open(p, encoding="utf-8").read() if os.path.exists(p) else "{}"; d = json.loads(old); new = json.loads(old)
+            h = new.setdefault("hooks", {}); mine = lambda e: "turns-hook.sh" in json.dumps(e)
+            rest = [e for e in h.get(event, []) if not mine(e)]; h[event] = rest + [entry] if on else rest
+            if tool == "Copilot" and on: new.setdefault("version", 1)
+            if not h[event]: del h[event]
+            if not h and "hooks" not in d or not h and not on: new.pop("hooks")
+            if tool == "Gemini" and on and "enabled" not in h: h["enabled"] = True  # its hooks are off unless told otherwise
+            if tool == "Copilot" and not on: os.unlink(p)
+            elif not new and not on: os.unlink(p)
+            elif new != d: put(p, json.dumps(new, ensure_ascii=False, indent=2) + "\n")
+            done.append(tool)
+        except (OSError, ValueError, AttributeError, TypeError) as e: print("%s: not changed, %s could not be read (%s)" % (tool, p, type(e).__name__), file=sys.stderr)
+    folder = os.path.join(HOME, ".config/opencode"); p = os.path.join(folder, "plugin", "botview-turns.js")
+    if os.path.isdir(folder):
+        if on: put(p, OPENCODE % json.dumps(go)); done.append("opencode")
+        elif os.path.exists(p): os.unlink(p); done.append("opencode")
+    if not on:
+        for n in FILES:
+            try: os.unlink(os.path.join(TOOLS, n))
+            except OSError: pass
+    return done
+
+if __name__ == "__main__":
+    a = sys.argv[1:]; mode = a[0] if a else ""
+    if mode == "run":
+        a = a[1:]; sid = None
+        if a[:1] == ["--sid"]: sid, a = a[1], a[2:]
+        sys.exit(run(a[1:] if a[:1] == ["--"] else a, sid))
+    elif mode == "list":
+        for t in tickets(): print("%-8s %5d min  %s  %s" % ("building" if t.get("since") else "waiting", (time.time() - (t.get("since") or t["asked"])) / 60, os.path.basename(t["cwd"]), t["cmd"][:90]))
+    elif mode in ("on", "off"): print(", ".join(switch(mode == "on")))
+    elif mode == "hook":
+        try: r = hook(json.load(sys.stdin))
+        except Exception as e: print("turns:", e, file=sys.stderr); r = None  # a fault here must never stop an agent
+        if r:  # exit code 2 with the reason in stderr is what they all understand; Copilot reads the reason from stdout
+            print(json.dumps({"permissionDecision": "deny", "permissionDecisionReason": r})); print(r, file=sys.stderr); sys.exit(2)
+    else: sys.exit(__doc__)

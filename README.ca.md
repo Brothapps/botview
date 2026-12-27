@@ -69,6 +69,14 @@ L'app se signa al teu Mac, i per això macOS pot tornar a demanar el permís del
 
 Si uns quants agents comparteixen telèfons de debò, Botview pot mostrar qui té cadascun, la cua, la temperatura, els FPS, la CPU i la RAM. Els simuladors d'iPhone i els emuladors d'Android compartits surten al costat, amb el torn i la cua. Ho llegeix de `~/apps/.device-broker/state.json`, que escriu un servei a part, encara no publicat. Sense aquest fitxer no es mostra res.
 
+## Torns per compilar
+
+Si uns quants agents compilen alhora, el Mac s'ofega. `turns.py` els fa fer cua: una compilació sempre tira endavant, i una segona s'hi afegeix només si el Mac té marge. Botview mostra qui compila i qui s'espera.
+
+- A mà: `python3 turns.py run -- ./gradlew assembleRelease`. El torn s'acaba sol, encara que la compilació peti.
+- Tot sol: activa **Compila per torns** a la icona de la barra de menús, o fes `python3 turns.py on`. Afegeix un hook a Claude Code, Codex, Gemini, Copilot i opencode, els que tinguis, i `off` el treu. A Codex l'acceptes un cop amb `/hooks`. Cursor, Aider i la resta necessiten l'ordre de dalt.
+- Per deixar-ne fer més alhora: `BOTVIEW_BUILDS=3`.
+
 ## Límits
 
 - Els projectes es reconeixen a `~/apps/<nom>`. Fora d'aquí, fa servir el nom de la carpeta de la sessió.

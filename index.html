@@ -56,12 +56,17 @@ header{position:fixed;z-index:3;inset:0 0 auto;padding:14px 20px;display:flex;fl
 <h1 hidden>Botview</h1>
 <main id="flow"><div id="world"><svg class="w" width="1" height="1" aria-hidden="true"></svg></div></main>
 <p id="none" data-l>Buscant dades…</p>
-<header><nav id="path" data-l aria-label="On ets"></nav><div id="chips"><button id="ct" data-l hidden>Vés al terminal</button><button id="cw" class="y" hidden></button><button id="cr" hidden></button><button id="cp" hidden></button><button id="cl" hidden></button><p id="live"><i></i><span data-l>Connectant</span></p></div></header>
+<header><nav id="path" data-l aria-label="On ets"></nav><div id="chips"><button id="ct" data-l hidden>Vés al terminal</button><button id="cw" class="y" hidden></button><button id="cr" hidden></button><button id="cb" hidden></button><button id="cp" hidden></button><button id="cl" hidden></button><p id="live"><i></i><span data-l>Connectant</span></p></div></header>
 <aside id="side" hidden><button id="sx" data-l aria-label="Tanca">×</button><h2 id="sh"></h2><ul id="sl"></ul></aside>
 <div id="ask" hidden><span id="askt"></span><button id="askb"></button></div>
 <div id="zoom"><button data-z="1" data-l aria-label="Amplia">+</button><button data-z="-1" data-l aria-label="Redueix">−</button><button data-z="0" data-l>Centra</button></div>
 <script type="application/json" id="texts">{
 "Buscant dades…":["Buscando datos…","Looking for data…","Recherche des données…","Daten werden gesucht…","データを探しています…"],
+"{0} compilant":["{0} compilando","{0} building","{0} en compilation","{0} am Bauen","{0}件ビルド中"],
+"{0} a la cua":["{0} en cola","{0} in the queue","{0} en attente","{0} in der Warteschlange","{0}件待機中"],
+"Torns per compilar":["Turnos para compilar","Build turns","Tours de compilation","Reihenfolge der Builds","ビルドの順番"],
+"Compilant des de fa {0}":["Compilando desde hace {0}","Building for {0}","Compile depuis {0}","Baut seit {0}","{0}前からビルド中"],
+"Número {0} a la cua, s'espera des de fa {1}":["Número {0} en la cola, espera desde hace {1}","Number {0} in the queue, waiting for {1}","Numéro {0} dans la file, attend depuis {1}","Nummer {0} in der Warteschlange, wartet seit {1}","待機列の{0}番目、{1}前から待機中"],
 "On ets":["Dónde estás","Where you are","Où vous êtes","Wo du bist","現在の場所"],
 "Vés al terminal":["Ir al terminal","Go to the terminal","Aller au terminal","Zum Terminal","ターミナルへ移動"],
 "Connectant":["Conectando","Connecting","Connexion","Verbinden","接続中"],
@@ -477,6 +482,8 @@ function chips(){const w=A().filter(a=>a.status==='waiting'),r=Rl().filter(r=>r.
   const set=(i,t,f)=>{const b=$(i);b.hidden=!t;if(b.textContent!==t)b.textContent=t||'';b.onclick=f};
   set('cw',w.length?trn("{0} t'espera","{0} t'esperen",w.length):'',()=>{const i=w.findIndex(a=>cur.v==='a'&&a.id===cur.id);open('a',w[(i+1)%w.length].id)});
   set('cr',r.length?trn('{0} sortida en marxa','{0} sortides en marxa',r.length):'',()=>{const i=r.findIndex(a=>cur.v==='r'&&a.id===cur.id);open('r',r[(i+1)%r.length].id)});
+  const b=snap.turns||[],bq=b.filter(x=>!x.since),br=b.length-bq.length;
+  set('cb',b.length?join(trn('{0} compilant','{0} compilant',br),bq.length?trn('{0} a la cua','{0} a la cua',bq.length):''):'',()=>side(tr('Torns per compilar'),b.map(x=>[join(x.project||tr('Sense projecte'),A().find(a=>a.id===x.aid)?.name||''),join(x.since?tr('Compilant des de fa {0}',ago(Date.now()/1000-num(x.since))):tr("Número {0} a la cua, s'espera des de fa {1}",bq.indexOf(x)+1,ago(Date.now()/1000-num(x.asked))),x.cmd)])));
   set('cp',p.length?trn('{0} procés','{0} processos',p.length):'',()=>side(tr('Processos oberts'),p.map(x=>[join(x.project||tr('Sense projecte'),A().find(a=>a.id===x.agent)?.name||tr('fora dels agents')),join(x.label,ago(Date.now()/1000-num(x.start)),num(x.cpu)+PC,num(x.mb)+' MB')])));
   const l=A().filter(shut);set('cl',l.length?trn('{0} recent','{0} recents',l.length):'',()=>{const see=()=>{const z=N.get('z-rec');if(z){world.classList.add('go');T.y=110-z.y*T.k;app();setTimeout(()=>world.classList.remove('go'),300)}};if(cur.v==='g')see();else{open('g');setTimeout(see,700)}});
   document.title=(w.length?'('+w.length+') ':'')+"Botview"}

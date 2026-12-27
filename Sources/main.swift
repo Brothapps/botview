@@ -312,12 +312,37 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         let login = menu.addItem(withTitle: L("Obre en iniciar sessió"), action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        let queue = menu.addItem(withTitle: L("Compila per torns"), action: #selector(toggleTurns), keyEquivalent: "")
+        queue.target = self
+        queue.state = FileManager.default.fileExists(atPath: turnsOn) ? .on : .off
         menu.addItem(.separator())
         let tongue = menu.addItem(withTitle: L("Idioma"), action: nil, keyEquivalent: ""), list = NSMenu()
         LanguageMenu.shared.items.forEach(list.addItem)
         tongue.submenu = list
         Links.shared.items.forEach(menu.addItem)
         menu.addItem(withTitle: L("Surt de Botview"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+    }
+
+    private var turnsOn: String { NSHomeDirectory() + "/Library/Application Support/Botview/tools/turns-hook.sh" }
+    /// Every agent tool has its own settings file, so it says what it will do before touching them.
+    @objc private func toggleTurns() {
+        let on = !FileManager.default.fileExists(atPath: turnsOn), a = NSAlert()
+        if on {
+            a.messageText = L("Vols que els agents compilin per torns?")
+            a.informativeText = L("Botview afegirà un avís a la configuració de Claude Code, Codex, Gemini, Copilot i opencode, els que tinguis. Les compilacions noves faran cua perquè el Mac no se saturi. A Codex, l'has d'acceptar un cop amb /hooks.")
+            a.addButton(withTitle: L("Activa-ho")); a.addButton(withTitle: L("Ara no")); NSApp.activate()
+            guard a.runModal() == .alertFirstButtonReturn else { return }
+        }
+        let p = Process(), err = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        p.arguments = [Bundle.main.resourcePath! + "/turns/turns.py", on ? "on" : "off"]
+        p.standardError = err
+        p.terminationHandler = { _ in
+            let said = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            guard !said.isEmpty else { return }
+            DispatchQueue.main.async { let e = NSAlert(); e.messageText = L("Alguna eina no s'ha pogut canviar"); e.informativeText = said; NSApp.activate(); e.runModal() }
+        }
+        try? p.run()
     }
 
     @objc private func open(_ i: NSMenuItem) {

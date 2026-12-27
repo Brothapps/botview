@@ -69,6 +69,14 @@ A build of your own is signed locally, so macOS may ask for the terminal permiss
 
 If several agents share real phones, Botview can show who has each one, the queue, temperature, frame rate, CPU and memory. Shared iPhone simulators and Android emulators appear next to them, with their turn and queue. It reads them from `~/apps/.device-broker/state.json`, written by a separate service that is not published yet. Without that file, nothing is shown.
 
+## Build turns
+
+Several agents building at once can choke a Mac. `turns.py` makes them queue: one build always goes ahead, and a second one joins only if the Mac has room for it. Botview shows who is building and who is waiting.
+
+- By hand: `python3 turns.py run -- ./gradlew assembleRelease`. The turn ends by itself, even if the build crashes.
+- On its own: turn on **Take turns to build** in the menu bar icon, or run `python3 turns.py on`. It adds a hook to Claude Code, Codex, Gemini, Copilot and opencode, whichever you have, and `off` removes it. In Codex you accept it once with `/hooks`. Cursor, Aider and the rest need the command above.
+- To allow more builds at once: `BOTVIEW_BUILDS=3`.
+
 ## Limits
 
 - Projects are recognised in `~/apps/<name>`. Anywhere else, the name of the session's folder is used.
