@@ -47,7 +47,11 @@ Desa la llista de publicacions a `~/Library/Application Support/Botview`.
 
 ## Instal·lar
 
-Encara no hi ha cap descàrrega: te la compiles tu, amb una sola ordre. Cal un Mac amb Apple Silicon i macOS 15 o posterior, les eines de Swift (`xcode-select --install`) i Python 3. El primer cop també cal internet, per a PyInstaller i la lletra Outfit.
+**[Descarrega Botview](https://github.com/Brothapps/botview/releases/latest/download/Botview.dmg)**, obre el fitxer i arrossega Botview a Aplicacions. Cal un Mac amb Apple Silicon i macOS 15 o posterior. Està signada i revisada per Apple.
+
+### Compila-la tu
+
+Es fa amb una sola ordre. Cal un Mac amb Apple Silicon i macOS 15 o posterior, les eines de Swift (`xcode-select --install`) i Python 3. El primer cop també cal internet, per a PyInstaller i la lletra Outfit.
 
 ```bash
 git clone https://github.com/Brothapps/botview.git

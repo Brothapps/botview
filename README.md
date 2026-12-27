@@ -47,7 +47,11 @@ It stores the list of releases in `~/Library/Application Support/Botview`.
 
 ## Install
 
-There is no download yet: you build it yourself. It takes one command. It needs an Apple Silicon Mac with macOS 15 or later, the Swift tools (`xcode-select --install`) and Python 3. The first build also needs internet, for PyInstaller and the Outfit font.
+**[Download Botview](https://github.com/Brothapps/botview/releases/latest/download/Botview.dmg)**, open the file and drag Botview to Applications. It needs an Apple Silicon Mac with macOS 15 or later. It is signed and checked by Apple.
+
+### Build it yourself
+
+It takes one command. It needs an Apple Silicon Mac with macOS 15 or later, the Swift tools (`xcode-select --install`) and Python 3. The first build also needs internet, for PyInstaller and the Outfit font.
 
 ```bash
 git clone https://github.com/Brothapps/botview.git
@@ -57,7 +61,7 @@ cd botview
 
 Then drag `dist/Botview.app` to Applications.
 
-The app is signed locally, so macOS may ask for the terminal permission again after each build.
+A build of your own is signed locally, so macOS may ask for the terminal permission again after each build.
 
 ## Test phones and simulators (optional)
 
