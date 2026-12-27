@@ -10,7 +10,8 @@ One build always goes ahead. A second one joins only when the Mac has room for i
 There is no server: each turn is a locked file, so it ends by itself if its owner finishes, crashes or is closed."""
 import fcntl, json, os, re, shlex, shutil, signal, subprocess, sys, time
 
-DIR = os.environ.get("BOTVIEW_TURNS") or os.path.expanduser("~/Library/Application Support/Botview/turns")
+# In /tmp because agents with a sandbox, such as Codex, can write there and hardly anywhere else
+DIR = os.environ.get("BOTVIEW_TURNS") or "/tmp/botview-turns-%d" % os.getuid()
 LIMIT = max(1, int(os.environ.get("BOTVIEW_BUILDS") or 2))
 SETTLE = 60  # seconds before the load of a build that has just started can be trusted
 
@@ -24,7 +25,9 @@ def alive(path):
 
 def tickets():
     """Every living turn, in the order they were asked for."""
-    try: names = sorted(n for n in os.listdir(DIR) if n.endswith(".json") and n[0] != ".")
+    try:
+        if os.lstat(DIR).st_uid != os.getuid(): return []  # /tmp is shared: somebody else's folder is not to be trusted
+        names = sorted(n for n in os.listdir(DIR) if n.endswith(".json") and n[0] != ".")
     except OSError: return []
     return [t | {"id": n[:-5]} for n, t in ((n, alive(os.path.join(DIR, n))) for n in names) if t]
 
@@ -43,7 +46,8 @@ def may_start(me, all_, now, fits=room):
 
 class Turn:
     def __init__(self, **what):
-        os.makedirs(DIR, exist_ok=True)
+        os.makedirs(DIR, mode=0o700, exist_ok=True)
+        if os.lstat(DIR).st_uid != os.getuid(): raise PermissionError(DIR)
         self.what = what | {"pid": os.getpid(), "asked": time.time()}
         self.id = "%020d-%d" % (time.time_ns(), os.getpid()); self.path = os.path.join(DIR, self.id + ".json")
         hidden = os.path.join(DIR, "." + self.id); self.file = open(hidden, "w+"); fcntl.flock(self.file, fcntl.LOCK_EX)
@@ -63,18 +67,25 @@ class Turn:
         except OSError: pass
         self.file.close()
 
+def calm():
+    """Low priority, so the Mac stays usable. Some sandboxes do not allow it."""
+    try: os.nice(10)
+    except OSError: pass
+
 def run(args, sid=None):
     if not args: sys.exit(__doc__)
     if os.environ.get("BOTVIEW_TURN"): os.execvp(args[0], args)  # already inside a turn
     text = args[2] if len(args) == 3 and args[1] == "-c" else shlex.join(args)
-    child, turn = None, Turn(cmd=text[:300], cwd=os.getcwd(), sid=sid)
+    child = None
+    try: turn = Turn(cmd=text[:300], cwd=os.getcwd(), sid=sid)
+    except OSError as e: print("No turn could be asked for (%s), so it builds now." % e, file=sys.stderr); calm(); os.execvp(args[0], args)
     def stop(n, _):
         if child: child.send_signal(n)
         else: turn.end(); os._exit(128 + n)
     for n in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(n, stop)
     try:
         turn.wait()
-        try: child = subprocess.Popen(["/usr/bin/nice", "-n", "10"] + args, env=os.environ | {"BOTVIEW_TURN": turn.id})
+        try: child = subprocess.Popen(args, preexec_fn=calm, env=os.environ | {"BOTVIEW_TURN": turn.id})
         except OSError as e: print(e, file=sys.stderr); return 127
         c = child.wait(); return 128 - c if c < 0 else c
     finally: turn.end()

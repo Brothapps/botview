@@ -28,6 +28,9 @@ class Queue(unittest.TestCase):
         a = self.go("exec sleep 30"); self.assertTrue(self.until(lambda: any(x.get("since") for x in t.tickets())))
         b = self.go("true"); self.assertTrue(self.until(lambda: len(t.tickets()) == 2)); time.sleep(1); b.terminate(); b.wait(30); self.assertTrue(self.until(lambda: len(t.tickets()) == 1))
         a.terminate(); self.assertEqual(a.wait(30), 143); self.assertEqual(t.tickets(), [])
+    def test_without_a_place_to_queue(self):
+        """Si no es pot fer cua, es compila igualment."""
+        self.env["BOTVIEW_TURNS"] = "/dev/null/no"; self.assertEqual(self.go("exit 4").wait(60), 4)
     def test_inside_a_turn(self): self.assertEqual(self.go("%s %s run -- /bin/bash -c 'exit 3'" % (sys.executable, T)).wait(60), 3)
     def test_who_starts(self):
         w = lambda i: {"id": i, "asked": 0}; r = lambda i, s: w(i) | {"since": s}; L, t.LIMIT = t.LIMIT, 2
