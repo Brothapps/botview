@@ -7,11 +7,11 @@
 
 <p align="center"><img src="assets/map.png" width="900" alt="Mapa de projectes, agents, passos, builds i telèfons de prova"></p>
 
-App nativa per a Mac, amb finestra i icona a la barra de menús. Segueix l'idioma del Mac: català, castellà, anglès, francès, alemany o japonès, i anglès per a la resta. Les imatges són amb dades inventades.
+App nativa per a Mac, amb finestra i icona a la barra de menús. Segueix l'idioma del Mac: català, castellà, anglès, francès, alemany o japonès, i anglès per a la resta. Al menú Idioma de l'app en pots triar un altre. Les imatges són amb dades inventades.
 
 ## Què fa
 
-- **Un mapa en viu.** De cada projecte surten els seus agents, què fa cadascun, i les builds, OTA i enviaments a les botigues que en surten.
+- **Un mapa en viu.** De cada projecte surten els seus agents, què fa cadascun, i les builds, OTA i enviaments a les botigues que en surten. Cada projecte porta la seva icona, que Botview troba als seus fitxers.
 - **Clica per entrar-hi.** Obre un agent per veure'n l'historial, cada pas d'una tasca, les ordres en marxa i la cua.
 - **T'espera o ha acabat.** En groc només hi surt qui necessita alguna cosa teva: una pregunta o un permís. Qui simplement ha acabat surt com a «Acabat» i no compta a la barra de menús.
 - **Salta al terminal.** Clica un agent que t'espera, al mapa o a la barra de menús, i la seva pestanya passa al davant.

@@ -5,7 +5,7 @@
   collector.py --stream   una línia JSON cada pocs segons (app d'escriptori)
   collector.py --serve    pàgina en viu a http://127.0.0.1:4777
 """
-import glob, hashlib, json, os, re, subprocess, sys, threading, time
+import base64, glob, hashlib, json, os, re, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -168,6 +168,78 @@ def project_of_dir(d):
     """El projecte d'una carpeta: la de ~/apps o, si és fora, el nom de la carpeta mateixa."""
     d = (d or "").rstrip("/")
     return project_in(d + "/") or (os.path.basename(d) if d and d not in (HOME, APPS, "/", "/tmp") and not d.startswith("/private/tmp") else None)
+
+# ---------- icones dels projectes ----------
+SKIP = {"node_modules", "Pods", "build", "dist", "out", "target", "vendor", "venv", "DerivedData", "Carthage", "coverage", "__pycache__", "tests", "Tests", "test", "examples", "docs"}
+OWNER = {"package.json", "Package.swift", "app.json", "pubspec.yaml", "pyproject.toml", "Cargo.toml", "go.mod"}  # el que fa que una carpeta sigui un projecte
+AT_HOME = r"^(?:|.*/)(?:assets(?:/images)?|public|static|images|resources|Resources|app|src/app|src/assets|electron|web)/|^"
+ICONS = [re.compile(x, re.I) for x in (
+    r"[^/]*appicon[^/]*\.appiconset/[^/]+\.png$|(?:^|/)appicon\.icns$",
+    r"/mipmap-xxxhdpi/ic_launcher\.(?:png|webp)$",
+    r"(?:%s)(?:apple-touch-icon|apple-icon|app[-_]?icon|icon)(?:[-_@ ]?\d[\dx@]*)?\.(?:png|svg|webp|icns)$" % AT_HOME,
+    r"(?:%s)favicon(?:[-_]?\d[\dx]*)?\.(?:svg|png|ico)$" % AT_HOME,
+    r"(?:%s)logo(?:[-_]?(?:\d[\dx]*|mark|square))?\.(?:svg|png|webp)$" % AT_HOME)]
+
+def expo_icon(folder):
+    """La icona que diu l'app.json (o l'app.config) d'un projecte d'Expo."""
+    for n in ("app.json", "app.config.ts", "app.config.js"):
+        try: s = Path(folder, n).read_text()
+        except (OSError, ValueError): continue
+        try: e = json.loads(s); e = e.get("expo", e); l = [e.get("icon"), (e.get("ios") or {}).get("icon")]
+        except (ValueError, AttributeError): l = re.findall(r"""\bicon["']?\s*:\s*["']([^"']+)["']""", s)
+        for x in l:  # els connectors també tenen «icon»: la de les notificacions, per exemple
+            if isinstance(x, str) and re.search(r"\.(?:png|webp|jpe?g)$", x) and not re.search(r"notif|adaptive|foreground|monochrome|splash", x, re.I): return os.path.normpath(os.path.join(folder, x))
+
+def find_icon(root):
+    """El fitxer que fa d'icona d'un projecte. Si hi ha diverses apps empatades, cap: no se sap quina el representa."""
+    found, owners, seen = [], {root}, 0
+    for d, dirs, files in os.walk(root):
+        rel = os.path.relpath(d, root); depth = 0 if rel == "." else rel.count("/") + 1; seen += 1
+        dirs[:] = sorted(x for x in dirs if x[0] != "." and x not in SKIP and not x.endswith((".app", ".framework", ".xcodeproj"))) if depth < 7 and seen < 4000 else []
+        if OWNER & set(files): owners.add(d)
+        e = expo_icon(d) if {"app.json", "app.config.ts", "app.config.js"} & set(files) else None
+        if e: found.append((0, depth, (False, 0), e, d))
+        for f in files:
+            if not f.lower().endswith((".png", ".svg", ".webp", ".icns", ".ico")): continue
+            p = f if rel == "." else rel + "/" + f
+            r = next((i for i, x in enumerate(ICONS, 1) if x.search(p)), None)
+            if r: found.append((r, depth, (bool(re.search("dark|tinted|mono", f, re.I)), -os.path.getsize(d + "/" + f) if os.path.exists(d + "/" + f) else 0), d + "/" + f, d))
+    home = os.path.realpath(root) + "/"
+    found = sorted(x for x in found if os.path.isfile(x[3]) and os.path.realpath(x[3]).startswith(home))
+    if not found: return None
+    def owner(d):
+        while d not in owners: d = os.path.dirname(d)
+        return d
+    top = [x for x in found if x[:2] == found[0][:2]]
+    return top[0][3] if len({owner(x[4]) for x in top}) == 1 else None
+
+def icon_data(path):
+    """La icona petita, a punt per posar en una pàgina."""
+    if path.endswith(".svg") and os.path.getsize(path) < 40_000: return "data:image/svg+xml;base64," + base64.b64encode(Path(path).read_bytes()).decode()
+    with tempfile.TemporaryDirectory() as t:
+        subprocess.run(["/usr/bin/sips", "-s", "format", "png", "-Z", "80", path, "--out", t + "/i.png"], capture_output=True, timeout=20)
+        b = Path(t, "i.png").read_bytes() if os.path.exists(t + "/i.png") else b""
+    return "data:image/png;base64," + base64.b64encode(b).decode() if 0 < len(b) < 60_000 else None
+
+class Icons:
+    """Les busca a part, perquè el mapa no s'esperi, i les torna a mirar cada deu minuts."""
+    def __init__(self): self.known, self.pool = {}, ThreadPoolExecutor(1)
+    def look(self, root):
+        try: p = find_icon(root); return icon_data(p) if p else None
+        except (OSError, ValueError, subprocess.SubprocessError): return None
+    def get(self, root):
+        k = self.known.get(root)
+        if not k or time.time() - k[0] > 600 and k[1].done():
+            old = k[1].result() if k else None
+            k = self.known[root] = (time.time(), self.pool.submit(self.look, root), old)
+        return k[1].result() if k[1].done() else k[2]
+
+def icon_root(project, cwd):
+    """La carpeta on buscar: la de ~/apps o la de l'agent. Les que fan que macOS demani permís no es miren."""
+    if project in projects(): return os.path.join(APPS, project)
+    d = (cwd or "").rstrip("/")
+    if os.path.basename(d) != project or not d.startswith(HOME + "/") or d.startswith(tuple(HOME + x for x in ("/Desktop", "/Documents", "/Downloads", "/Library", "/Pictures", "/Movies", "/Music"))): return None
+    return d if os.path.isdir(d) else None
 
 # ---------- ordres de publicació ----------
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?(?:\n\s*\2(?=\n|$)|\Z)", re.S)
@@ -660,6 +732,7 @@ class Collector:
     def __init__(self, history=HISTORY):
         self.trans, self.history, self.seen, self.saved = {}, history, {}, None
         self.files, self.listed, self.names, self.named = [], 0, {}, 0
+        self.icons = Icons()
         try: self.past = {r["id"]: r for r in json.loads(Path(history).read_text())}
         except (OSError, ValueError): self.past = {}
 
@@ -748,7 +821,7 @@ class Collector:
                 a["said"] = (t.ask if st == "waiting" else None) or t.said or t.summary
             if d.get("asks"): a["said"] = tr("Et demana permís per continuar") if "permission" in d["asks"] else tr("T'ha obert una pregunta al terminal")
             agents.append(a)
-        agents.sort(key=lambda a: a["started"])
+        agents.sort(key=lambda a: a["started"]); cwds = {sid[:8]: d["cwd"] for sid, _, d in found}
         project_of = {a["id"]: a["project"] for a in agents}
 
         # processos, amb l'agent que els ha obert
@@ -809,11 +882,14 @@ class Collector:
         for p in procs: p["pub"] = bool(p.pop("rel"))
         procs.sort(key=lambda p: (p["project"] or "~", p["label"], p["pid"]))
 
+        roots = {r["project"]: icon_root(r["project"], None) for r in shown if r["project"]} | {a["project"]: icon_root(a["project"], cwds.get(a["id"])) for a in agents if a["project"]}
+        icons = {p: i for p, i in ((p, self.icons.get(d)) for p, d in roots.items() if d) if i}
+
         last_ota = {}
         for f in glob.glob(APPS + "/*/.expo/eoas-last-publish-prod") + glob.glob(APPS + "/*/*/.expo/eoas-last-publish-prod"):
             p = project_in(f)
             if p: last_ota[p] = max(last_ota.get(p, 0), os.path.getmtime(f))
-        return {"v": 1, "at": now, "days": DAYS, "agents": agents, "releases": shown, "processes": procs[:60], "lastOta": last_ota, "devices": devices(agents)}
+        return {"v": 1, "at": now, "days": DAYS, "agents": agents, "releases": shown, "processes": procs[:60], "icons": icons, "lastOta": last_ota, "devices": devices(agents)}
 
     def codex_names(self, now):
         f = HOME + "/.codex/session_index.jsonl"

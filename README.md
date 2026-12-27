@@ -7,11 +7,11 @@
 
 <p align="center"><img src="assets/map.png" width="900" alt="Map of projects, agents, current steps, builds and test phones"></p>
 
-A native Mac app with a window and a menu bar icon. It follows the language of your Mac: Catalan, Spanish, English, French, German or Japanese, and English for the rest. The pictures show made-up data.
+A native Mac app with a window and a menu bar icon. It follows the language of your Mac: Catalan, Spanish, English, French, German or Japanese, and English for the rest. You can pick another one in the app's Language menu. The pictures show made-up data.
 
 ## What it does
 
-- **A live map.** Each project branches into its agents, what each one is doing, and the builds, over-the-air updates and store submissions that come out of it.
+- **A live map.** Each project branches into its agents, what each one is doing, and the builds, over-the-air updates and store submissions that come out of it. Each project shows its own icon, found in its files.
 - **Click to dive in.** Open an agent to see its history, every step of a task, background commands and queued requests.
 - **Waiting or just finished.** Only agents that need something from you, an answer or a permission, turn yellow and count in the menu bar. The rest show as finished.
 - **Jump to the terminal.** Click an agent that is waiting for you, on the map or in the menu bar, and its terminal tab comes to the front.

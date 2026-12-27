@@ -1,5 +1,6 @@
 import os, sys
 import json, os, tempfile, unittest
+from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import collector as c
 c.LANG = "ca"
@@ -132,5 +133,26 @@ class Conversation(unittest.TestCase):
             t.jobs["x"] = {"kind": "ordre", "t": 0, "probe": ["scripts/build.sh"]}
             t.prune(["bash scripts/build.sh"], 100); self.assertIn("x", t.jobs)
             t.prune(["altra cosa"], 100); self.assertNotIn("x", t.jobs)
+
+class ProjectIcons(unittest.TestCase):
+    def root(self, d, **files):
+        for p, s in files.items(): os.makedirs(os.path.dirname(os.path.join(d, p)), exist_ok=True); Path(d, p).write_text(s)
+        i = c.find_icon(d); return i and os.path.relpath(i, d)
+    def test_found(self):
+        for want, files in [("assets/logo-app.png", {"app.json": '{"expo":{"icon":"./assets/logo-app.png","plugins":[["n",{"icon":"./assets/notif.png"}]]}}', "assets/logo-app.png": "x", "assets/notif.png": "x", "assets/icon.png": "x"}),
+                            ("assets/icon.png", {"app.config.ts": "plugins: [['n', { icon: './assets/android-notification.png' }]]", "assets/android-notification.png": "x", "assets/icon.png": "x"}),
+                            ("ios/App/Images.xcassets/AppIcon.appiconset/big.png", {"ios/App/Images.xcassets/AppIcon.appiconset/big.png": "xxxx", "ios/App/Images.xcassets/AppIcon.appiconset/a.png": "x", "ios/App/Images.xcassets/AppIcon.appiconset/big-dark.png": "xxxxxxxx", "public/favicon.png": "x"}),
+                            ("public/favicon.svg", {"package.json": "{}", "public/favicon.svg": "<svg/>", "src/icons/close/icon.png": "x"}),
+                            (None, {"package.json": "{}", "src/components/icon.png": "x", "node_modules/a/assets/icon.png": "x"})]:
+            with tempfile.TemporaryDirectory() as d: self.assertEqual(self.root(d, **files), want)
+    def test_unsure(self):
+        """Dues apps iguals d'importants: millor cap icona que la que no és."""
+        with tempfile.TemporaryDirectory() as d: self.assertIsNone(self.root(d, **{"a/package.json": "{}", "b/package.json": "{}", "a/assets/icon.png": "x", "b/assets/icon.png": "x"}))
+    def test_outside(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as o:
+            Path(o, "x.png").write_text("x"); self.assertIsNone(self.root(d, **{"app.json": json.dumps({"expo": {"icon": o + "/x.png"}})}))
+    def test_private_folders(self):
+        """No es mira on macOS demanaria permís."""
+        for x in ("/Documents/joc", "/Desktop/joc", "/Library/joc"): self.assertIsNone(c.icon_root("joc", c.HOME + x))
 
 if __name__ == "__main__": unittest.main()

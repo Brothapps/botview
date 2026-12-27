@@ -148,6 +148,35 @@ enum Focus {
     }
 }
 
+/// The language menu. The choice is saved where macOS saves its own per-app language, so System Settings and this menu always agree.
+@MainActor final class LanguageMenu: NSObject, NSMenuItemValidation {
+    static let shared = LanguageMenu()
+    static let all = [("ca", "Català"), ("es", "Español"), ("en", "English"), ("fr", "Français"), ("de", "Deutsch"), ("ja", "日本語")]
+    private static let key = "AppleLanguages" as CFString, me = Bundle.main.bundleIdentifier ?? ""
+    /// Nil: the language of the Mac.
+    static func chosen(_ domain: String = me) -> String? {
+        let l = (CFPreferencesCopyValue(key, domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String])?.first; return l.flatMap { l in all.first { l.hasPrefix($0.0) }?.0 }
+    }
+    static func choose(_ code: String?, _ domain: String = me) {
+        CFPreferencesSetValue(key, code.map { [$0] as CFArray }, domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost); CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+    }
+    var items: [NSMenuItem] {
+        func item(_ t: String, _ code: String?) -> NSMenuItem { let i = NSMenuItem(title: t, action: #selector(pick(_:)), keyEquivalent: ""); i.target = self; i.representedObject = code; return i }
+        return [item(L("El del Mac"), nil), .separator()] + Self.all.map { item($0.1, $0.0) }
+    }
+    func validateMenuItem(_ i: NSMenuItem) -> Bool { i.state = i.representedObject as? String == Self.chosen() ? .on : .off; return true }
+    func popUp() { let m = NSMenu(); items.forEach(m.addItem); m.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil) }
+    @objc private func pick(_ i: NSMenuItem) { let code = i.representedObject as? String; if code != Self.chosen() { Self.choose(code); DispatchQueue.main.async { self.offerRestart() } } }
+    /// The texts are read when the app opens.
+    private func offerRestart() {
+        let a = NSAlert(); a.messageText = L("Cal tornar a obrir l'app per canviar l'idioma."); a.addButton(withTitle: L("Torna-la a obrir")); a.addButton(withTitle: L("Més tard")); NSApp.activate()
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", Self.reopen, "sh", "\(getpid())", Bundle.main.bundlePath]; try? p.run(); NSApp.terminate(nil)
+    }
+    /// Waits for this app to close, 20 seconds at most, and opens it again.
+    static let reopen = "n=0; while kill -0 \"$1\" 2>/dev/null; do n=$((n+1)); [ $n -gt 200 ] && exit 1; sleep 0.1; done; open \"$2\""
+}
+
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate, WKScriptMessageHandler, WKNavigationDelegate {
     private let collector = Collector()
     private var window: NSWindow!
@@ -284,6 +313,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
+        let tongue = menu.addItem(withTitle: L("Idioma"), action: nil, keyEquivalent: ""), list = NSMenu()
+        LanguageMenu.shared.items.forEach(list.addItem)
+        tongue.submenu = list
         Links.shared.items.forEach(menu.addItem)
         menu.addItem(withTitle: L("Surt de Botview"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     }
@@ -313,6 +345,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         add("Botview", [Links.shared.aboutItem, .separator(),
                               item(L("Amaga Botview"), #selector(NSApplication.hide(_:)), "h"), item(L("Surt de Botview"), #selector(NSApplication.terminate(_:)), "q")])
         add(L("Edició"), [item(L("Copia"), #selector(NSText.copy(_:)), "c"), item(L("Selecciona-ho tot"), #selector(NSText.selectAll(_:)), "a")])
+        add(L("Idioma"), LanguageMenu.shared.items)
         add(L("Finestra"), [item(L("Tanca"), #selector(NSWindow.performClose(_:)), "w"), item(L("Minimitza"), #selector(NSWindow.performMiniaturize(_:)), "m"),
                          item(L("Pantalla completa"), #selector(NSWindow.toggleFullScreen(_:)), "f")])
         add(L("Ajuda"), Links.shared.items)
