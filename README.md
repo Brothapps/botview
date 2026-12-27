@@ -17,6 +17,8 @@ A native Mac app with a window and a menu bar icon. It follows the language of y
 - **Jump to the terminal.** Click an agent that is waiting for you, on the map or in the menu bar, and its terminal tab comes to the front.
 - **A count in the menu bar** of how many agents are waiting.
 
+<p align="center"><img src="assets/agent.png" width="900" alt="An agent opened: history, steps of the current task, what runs in parallel and queued requests"></p>
+
 ## Supported agents
 
 | Tool | What you see |
@@ -39,7 +41,7 @@ The first time, macOS asks whether Botview may control your terminal. It is only
 
 ## Privacy
 
-Nothing leaves your Mac: Botview makes no network connections. It reads the history files your tools already keep on disk and the list of running processes, and never stops anything.
+Nothing about you leaves your Mac. The only connection: once a day it asks GitHub whether there is a new version, without sending anything about you, and you can turn that off in its menu. It reads the history files your tools already keep on disk and the list of running processes, and never stops anything.
 
 Passwords and keys it recognises are masked, but the map does show text from your conversations. Be careful with screenshots.
 
@@ -71,7 +73,7 @@ If several agents share real phones, Botview can show who has each one, the queu
 
 ## Build turns
 
-Several agents building at once can choke a Mac. `turns.py` makes them queue: one build always goes ahead, and a second one joins only if the Mac has room for it. Botview shows who is building and who is waiting.
+Several agents building at once can choke a Mac. `turns.py` makes them queue: one build always goes ahead, and a second one joins only if the Mac has room for it. Botview shows who is building, who is waiting and for which platform, with a progress bar. The progress is a guess, based on how long earlier builds took.
 
 - By hand: `python3 turns.py run -- ./gradlew assembleRelease`. The turn ends by itself, even if the build crashes.
 - On its own: turn on **Take turns to build** in the menu bar icon, or run `python3 turns.py on`. It adds a hook to Claude Code, Codex, Gemini, Copilot and opencode, whichever you have, and `off` removes it. In Codex you accept it once with `/hooks`. Cursor, Aider and the rest need the command above.

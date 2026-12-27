@@ -52,6 +52,30 @@ class Hook(unittest.TestCase):
             for s in ("bash %s/ship.sh > o.log 2>&1" % d, "S=%s; cd /x && nohup bash \"$S/ship.sh\" &" % d, "cd %s && ./ship.sh" % d): self.assertTrue(t.heavy(s, "/"), s)
             for s in ("bash %s/cloud.sh" % d, "cd %s && ./calm.sh" % d, "cat %s/ship.sh" % d, "bash -n %s/ship.sh" % d, "bash /no/hi/es.sh"): self.assertFalse(t.heavy(s, "/"), s)
             self.assertEqual(self.ask({"tool_name": "Bash", "cwd": d, "tool_input": {"command": "./ship.sh"}}).returncode, 2)
+    def test_pace(self):
+        import collector as c
+        with tempfile.TemporaryDirectory() as d:
+            w = lambda *l: open(d + "/.done", "w").write("\n".join(json.dumps(dict(cmd="./b.sh", cwd="/x", target=["mac"], at=at, s=s)) for at, s in l) + "\nbroken\n")
+            old, t.DIR = t.DIR, d
+            try:
+                w((1, 100), (2, 300), (3, 200)); p = c.Pace(d + "/pace.json"); p.learn([]); x = dict(cmd="./b.sh", cwd="/x")
+                self.assertEqual(p.turn(x, None, ["mac"]), 200); p.stamp = None; p.learn([]); self.assertEqual(len(p.d["took"]["/x|./b.sh"]), 3)  # it does not learn the same build twice
+                self.assertEqual(c.Pace(d + "/pace.json").turn(x, None, []), 200)  # and remembers it next time
+                r = lambda s, st="done", plat="ios": dict(id="p1-1", kind="build", platform=plat, project="joc", start=1000, end=1000 + s, status=st)
+                p.learn([r(500), r(700), r(600), r(9, "done"), r(5000, "fail")]); self.assertEqual(p.of("joc", ["ios"]), 600)
+                self.assertEqual(p.of("altre", ["ios"]), 600); self.assertEqual(p.of("joc", ["ios", "android"]), 600 + c.Pace.USUAL["android"])
+            finally: t.DIR = old
+    def test_remember(self):
+        with tempfile.TemporaryDirectory() as d:
+            for c in ("true", "false"): subprocess.run([sys.executable, t.__file__, "run", "--", "bash", "-c", c], env=os.environ | {"BOTVIEW_TURNS": d, "BOTVIEW_TURN": ""}, stderr=subprocess.DEVNULL)
+            with open(d + "/.done") as f: self.assertEqual([json.loads(l)["cmd"] for l in f], ["true"])  # only the ones that went well
+    def test_targets(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(d + "/build.sh", "w") as f: f.write("if [ $2 = ios ]; then xcodebuild archive; else ./gradlew bundleRelease; fi")
+            with open(d + "/compila.sh", "w") as f: f.write('npx eas-cli build --platform "$1" --profile production --local')
+            for s, want in (("bash %s/compila.sh ios" % d, {"ios"}), ("/bin/bash %s/compila.sh android > log" % d, {"android"}), ("/usr/bin/env bash -e %s/compila.sh ios" % d, {"ios"}), ("./gradlew assembleRelease", {"android"}), ("xcodebuild -scheme A archive", {"ios"}), ("xcodebuild -scheme A -destination platform=macOS build", {"mac"}), ("swift build", {"mac"}), ("bash scripts/publish-update.sh prod", {"ota"}),
+                            ("eas build -p all --local", {"ios", "android"}), ("npx expo export -p web", {"web"}), ("bash %s/build.sh" % d, {"ios", "android"}), ("bash %s/build.sh joc android" % d, {"android"}), ("./no/hi/es/build.sh", {"?"}), ("ls", set())):
+                self.assertEqual(t.targets(s, "/"), want, s)
     def ask(self, d): return subprocess.run([R + "/turns-hook.sh"], input=json.dumps(d), capture_output=True, text=True)
     def test_every_tool(self):
         s = "cd /x && ./gradlew assembleRelease --x 'a b'"

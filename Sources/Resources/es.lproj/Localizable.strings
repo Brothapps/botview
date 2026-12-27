@@ -38,3 +38,6 @@
 "Botview afegirà un avís a la configuració de Claude Code, Codex, Gemini, Copilot i opencode, els que tinguis. Les compilacions noves faran cua perquè el Mac no se saturi. A Codex, l'has d'acceptar un cop amb /hooks." = "Botview añadirá un aviso a la configuración de Claude Code, Codex, Gemini, Copilot y opencode, los que tengas. Las compilaciones nuevas harán cola para que el Mac no se sature. En Codex, tienes que aceptarlo una vez con /hooks.";
 "Activa-ho" = "Activar";
 "Alguna eina no s'ha pogut canviar" = "Alguna herramienta no se ha podido cambiar";
+"Baixa la versió %@" = "Descargar la versión %@";
+"Tens l'última versió" = "Tienes la última versión";
+"Avisa'm de versions noves" = "Avisarme de versiones nuevas";

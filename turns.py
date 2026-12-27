@@ -67,6 +67,19 @@ class Turn:
         except OSError: pass
         self.file.close()
 
+def remember(what):
+    """How long each build that went well took. Botview uses it to guess how far the next one is."""
+    path = os.path.join(DIR, ".done")
+    try:
+        with open(os.path.join(DIR, ".lock"), "w") as gate:
+            fcntl.flock(gate, fcntl.LOCK_EX); now = time.time()
+            try:
+                with open(path) as f: old = f.readlines()[-99:]
+            except OSError: old = []
+            with open(path + ".new", "w") as f: f.writelines(old + [json.dumps({k: what.get(k) for k in ("cmd", "cwd", "target")} | {"at": now, "s": round(now - what["since"], 1)}, ensure_ascii=False) + "\n"])
+            os.replace(path + ".new", path)
+    except OSError: pass
+
 def calm():
     """Low priority, so the Mac stays usable. Some sandboxes do not allow it."""
     try: os.nice(10)
@@ -77,7 +90,9 @@ def run(args, sid=None):
     if os.environ.get("BOTVIEW_TURN"): os.execvp(args[0], args)  # already inside a turn
     text = args[2] if len(args) == 3 and args[1] == "-c" else shlex.join(args)
     child = None
-    try: turn = Turn(cmd=text[:300], cwd=os.getcwd(), sid=sid)
+    try: what = sorted(targets(text) - {"?"})
+    except Exception: what = []  # only a label: it must not stop a build
+    try: turn = Turn(cmd=text[:300], cwd=os.getcwd(), sid=sid, target=what)
     except OSError as e: print("No turn could be asked for (%s), so it builds now." % e, file=sys.stderr); calm(); os.execvp(args[0], args)
     def stop(n, _):
         if child: child.send_signal(n)
@@ -87,14 +102,16 @@ def run(args, sid=None):
         turn.wait()
         try: child = subprocess.Popen(args, preexec_fn=calm, env=os.environ | {"BOTVIEW_TURN": turn.id})
         except OSError as e: print(e, file=sys.stderr); return 127
-        c = child.wait(); return 128 - c if c < 0 else c
+        c = child.wait()
+        if c == 0: remember(turn.what)
+        return 128 - c if c < 0 else c
     finally: turn.end()
 
 MAYBE = re.compile(r"gradle|xcodebuild|\beas|expo|swift|flutter|fastlane|publish|release|build|ota\b", re.I)
 SCRIPT = re.compile(r"(?:^|[-_.])(?:build|release|publish|ota|archive)(?:[-_.]|$)", re.I)
-RUNS = re.compile(r"^(?:(?:[A-Za-z_]\w*=\S*|nice(?: -n ?\d+)?|time|nohup|caffeinate(?: -\w+)*|env|exec|source|\.|bash|sh|zsh|then|do|else|if|!)\s+)*(\S+\.sh)(?=\s|$)")
+RUNS = re.compile(r"^(?:(?:[A-Za-z_]\w*=\S*|nice(?: -n ?\d+)?|time|nohup|caffeinate(?: -\w+)*|(?:\S*/)?env|exec|source|\.|(?:\S*/)?(?:bash|sh|zsh)(?: -[elux]+)*|then|do|else|if|!)\s+)*(\S+\.sh)(?=\s|$)(.*)")
 def scripts(command, cwd):
-    """The shell scripts a command runs, as full paths. It follows cd and plain variables, which is how agents write them."""
+    """The shell scripts a command runs, as full paths, with where they run and their arguments. It follows cd and plain variables, which is how agents write them."""
     import collector as c
     names, found = {"HOME": os.path.expanduser("~")}, []
     text = re.sub(r"(?m)^\s*#.*$", "", c.HEREDOC.sub("\n", command).replace("\\\n", " "))
@@ -105,15 +122,17 @@ def scripts(command, cwd):
         m = re.match(r"cd\s+(\S+)", seg)
         if m: cwd = os.path.join(cwd, fill(m[1]))
         m = RUNS.match(seg)
-        if m: found.append((os.path.normpath(os.path.join(cwd, fill(m[1]))), cwd))
+        if m: found.append((os.path.normpath(os.path.join(cwd, fill(m[1]))), cwd, fill(m[2])))
     return found
 
-def heavy(command, cwd=None, seen=None):
-    """Whether a shell command builds something here, by itself or inside a script it runs. Builds in the cloud do not count."""
-    if builds(command): return True
-    if ".sh" not in command: return False
+MOBILE = {"ios", "android"}
+def targets(command, cwd=None, seen=None):
+    """What a shell command builds for, by itself or inside the scripts it runs: ios, android, mac, web, ota, or "?" when it cannot tell.
+    Empty when it builds nothing here. Builds in the cloud do not count."""
+    out = builds(command)
+    if ".sh" not in command: return out
     seen = set() if seen is None else seen
-    for path, there in scripts(command, cwd or os.getcwd()):
+    for path, there, args in scripts(command, cwd or os.getcwd()):
         if path in seen or len(seen) > 20: continue
         seen.add(path)
         try:
@@ -122,23 +141,32 @@ def heavy(command, cwd=None, seen=None):
         except OSError: continue
         d = os.path.dirname(path)
         s = re.sub(r"\$\(\s*dirname\s+[\"']?\$(?:0|\{BASH_SOURCE\[0\]\}|\{BASH_SOURCE\}|BASH_SOURCE)[\"']?\s*\)", lambda m: d, s)
-        if heavy(re.sub(r"(?m)^\s*#.*$", "", s), there, seen): return True
-    return False
+        words = re.split(r"[;&|<>]", args)[0].split()
+        s = re.sub(r"[\"']?\$(?:\{([1-9])(?::?-[^}]*)?\}|([1-9]))[\"']?", lambda m: words[int(m[1] or m[2]) - 1].strip("\"'") if int(m[1] or m[2]) <= len(words) else m[0], s)
+        found, said = targets(re.sub(r"(?m)^\s*#.*$", "", s), there, seen), set(re.findall(r"\b(ios|android)\b", args.lower()))
+        out |= found - (MOBILE - said) if len(said) == 1 and found & said else found  # «build.sh game android» builds only for Android
+    return out - {"?"} or out
+
+def heavy(command, cwd=None): return bool(targets(command, cwd))
 
 def builds(command):
-    if not MAYBE.search(command): return False
+    out = set()
+    if not MAYBE.search(command): return out
     import collector as c
     s = re.sub(r"'[^']*'|\"[^\"]*\"", "Q", c.HEREDOC.sub("\n", command).replace("\\\n", " "))
     for seg in re.split(r"\n|;|&&|\|\|?|&(?!\d)|[(){}`]", s):
         k, x = c.classify(seg), c.PREFIX.sub("", seg.strip()); base = os.path.basename(x.split(" ", 1)[0]) if x else ""
         if re.search(r"(?:^|\s)(?:--help|-h|--version|-version)\b", x): continue
         if k and k[0] == "build" and re.match(r"\S*?eas(?:-cli)?(?:@\S+)?\s", x) and "--local" not in x: continue
-        if k and k[0] in ("build", "ota"): return True
-        if re.match(r"\S*expo\s+(?:export|run:)", x) or re.match(r"swift\s+(?:build|test)\b", x) or re.match(r"flutter\s+build\b", x): return True
-        if base == "xcodebuild" and re.search(r"\btest", x): return True
-        if base.endswith(".sh") and SCRIPT.search(base[:-3]) and re.match(r"(?:(?:[A-Za-z_]\w*=\S*|nice(?: -n ?\d+)?|time|nohup|caffeinate(?: -\w+)*|env|exec|bash|sh)\s+)*\S+\.sh\b", seg.strip()): return True
-        if re.match(r"(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?\S*(?:build:|:build|ota|publish|release)", x): return True
-    return False
+        if base == "xcodebuild" and (k or re.search(r"\btest", x)): out.add("mac" if re.search(r"macos", x, re.I) else "ios")
+        elif k and k[0] == "build": out |= MOBILE if k[1] == "all" else {k[1]}
+        elif k and k[0] == "ota": out.add("ota")
+        elif re.match(r"\S*expo\s+export", x): out.add("web" if re.search(r"(?:-p|--platform)[ =]web\b", x) else "ota")
+        elif re.match(r"swift\s+(?:build|test)\b", x): out.add("mac")
+        elif re.match(r"flutter\s+build\b", x): out.add(next((p for w, p in (("apk", "android"), ("appbundle", "android"), ("ipa", "ios"), ("ios", "ios"), ("macos", "mac"), ("web", "web")) if re.search(r"\b%s\b" % w, x)), "?"))
+        elif base.endswith(".sh") and SCRIPT.search(base[:-3]) and RUNS.match(seg.strip()): out.add("?")
+        elif re.match(r"(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?\S*(?:build:|:build|ota|publish|release)", x): out |= set(re.findall(r"\b(ios|android|web)\b", x)) or {"?"}
+    return out
 
 def hook(d):
     """The answer to an agent that wants to build: the exact command that waits for its turn. None for anything else.

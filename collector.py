@@ -733,7 +733,7 @@ class Collector:
     def __init__(self, history=HISTORY):
         self.trans, self.history, self.seen, self.saved = {}, history, {}, None
         self.files, self.listed, self.names, self.named = [], 0, {}, 0
-        self.icons = Icons()
+        self.icons, self.pace = Icons(), Pace(os.path.join(os.path.dirname(history), "pace.json"))
         try: self.past = {r["id"]: r for r in json.loads(Path(history).read_text())}
         except (OSError, ValueError): self.past = {}
 
@@ -827,7 +827,7 @@ class Collector:
 
         # processos, amb l'agent que els ha obert
         procs = []
-        line = turns.tickets(); queued = {t["pid"] for t in line}
+        line = turns.tickets(); queued, going, loose_ones = {t["pid"] for t in line}, {}, []
         kinds = {pid: k for pid, k in ((pid, process_kind(r["c"])) for pid, r in rows.items()) if k}
         for pid, k in kinds.items():
             r, up, owner, nested, seen = rows[pid], rows[pid]["pp"], None, False, set()
@@ -836,11 +836,14 @@ class Collector:
                 if up in kinds and kinds[up][0] == k[0]: nested = True
                 if up in pid_sid: owner = pid_sid[up]; break
                 up = rows[up]["pp"]
+            if k[1] and k[1][0] == "build":
+                for q in (seen | {pid}) & queued: going.setdefault(q, set()).add(k[1][1])
             if nested: continue
             loose = bool(k[1]) and k[1][0] == "build" and not (seen | {pid}) & queued and not (re.search(r"\beas(?:-cli\S*)?\s+build\b", r["c"]) and "--local" not in r["c"])
             proj = project_in(r["c"]) or project_of.get((owner or "")[:8]) or (project_of_dir(cwd_of(pid)) if k[1] else None)
             procs.append({"pid": pid, "label": k[0], "project": proj, "agent": owner and owner[:8], "start": round((now - r["age"]) / 10) * 10,
-                          "cpu": round(r["cpu"] / 5) * 5, "mb": round(r["mb"] / 50) * 50, "rel": k[1], "loose": loose})
+                          "cpu": round(r["cpu"] / 5) * 5, "mb": round(r["mb"] / 50) * 50, "rel": k[1]})
+            if loose: loose_ones.append(procs[-1] | {"rel": k[1][1]})
 
         # publicacions: les ordres dels agents i, si un script les amaga, el procés mateix
         rel = {k: dict(v) for k, v in self.past.items()}
@@ -871,7 +874,7 @@ class Collector:
             if not t or (r["uid"] not in t.open and r["uid"] not in t.jobs) or live[sid].get("status") == "idle" and r["uid"] not in t.jobs:
                 r.update(status="done", end=r["end"] or r["start"])
         rel = sorted(rel.values(), key=lambda r: r["start"], reverse=True)[:200]
-        self.save(rel)
+        self.save(rel); self.pace.learn(rel)
         rel, groups = [dict(r) for r in rel], {}
         for r in rel:
             if r["status"] == "running" and r["uid"]: groups.setdefault(r["uid"], []).append(r)
@@ -882,6 +885,9 @@ class Collector:
         names = {a["id"]: a["name"] for a in agents}
         shown = [{k: r[k] for k in ("id", "kind", "platform", "project", "text", "start", "end", "status")}
                  | {"agent": names.get((r.get("sid") or "")[:8]), "aid": (r.get("sid") or "")[:8], "task": r.get("task")} for r in rel if now - r["start"] < DAYS * 86400][:60]
+        for r in shown:  # el progrés compta des que el procés compila, no des que es va demanar
+            p = r["status"] == "running" and r["kind"] in ("build", "ota") and next((p for p in procs if p["rel"] and p["rel"][0] == r["kind"] and p["rel"][1] in (r["platform"], "all") and (p["project"] == r["project"] or p["agent"] and p["agent"] == r["aid"])), None)
+            if p: r["since"], r["expect"] = p["start"], self.pace.of(r["project"], ["ota"] if r["kind"] == "ota" else ["ios", "android"] if r["platform"] == "all" else [r["platform"]])
         for p in procs: p["pub"] = bool(p.pop("rel"))
         procs.sort(key=lambda p: (p["project"] or "~", p["label"], p["pid"]))
 
@@ -892,7 +898,7 @@ class Collector:
         for f in glob.glob(APPS + "/*/.expo/eoas-last-publish-prod") + glob.glob(APPS + "/*/*/.expo/eoas-last-publish-prod"):
             p = project_in(f)
             if p: last_ota[p] = max(last_ota.get(p, 0), os.path.getmtime(f))
-        return {"v": 1, "at": now, "days": DAYS, "agents": agents, "releases": shown, "processes": procs[:60], "icons": icons, "lastOta": last_ota, "turns": build_turns(agents, line, procs), "devices": devices(agents)}
+        return {"v": 1, "at": now, "days": DAYS, "agents": agents, "releases": shown, "processes": procs[:60], "icons": icons, "lastOta": last_ota, "turns": build_turns(agents, line, loose_ones, going, self.pace), "devices": devices(agents)}
 
     def codex_names(self, now):
         f = HOME + "/.codex/session_index.jsonl"
@@ -944,13 +950,60 @@ def devices(agents, path=DEVICES, points=90):
                 "since": s.get("statsSince"), "mac": s.get("mac"), "macHist": thin(s.get("macHist") or [])}
     except (OSError, ValueError, KeyError, TypeError, AttributeError): return None
 
-def build_turns(agents, line, procs):
+class Pace:
+    """Quant sol trigar cada compilació, segons les anteriors. Només serveix per calcular un progrés aproximat."""
+    USUAL = {"ios": 600, "android": 720, "mac": 180, "web": 120, "ota": 180}
+    def __init__(self, path, done=None):
+        self.path, self.done, self.stamp, self.rel = path, done or os.path.join(turns.DIR, ".done"), None, {}
+        try: self.d = json.loads(Path(path).read_text()); self.d["at"] + 0; self.d["took"].items()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError): self.d = {"at": 0, "took": {}}
+    @staticmethod
+    def middle(l): l = sorted(l or []); return l[len(l) // 2] if l else None
+    @staticmethod
+    def keys(cmd, cwd, target): return ["%s|%s" % (cwd, cmd)] + (["%s|%s" % (project_of_dir(cwd), "+".join(target))] if target else [])
+    def learn(self, rel):
+        self.rel = {}
+        for r in rel:
+            s = r["end"] and r["end"] - r["start"]
+            if r["status"] in ("ok", "done") and str(r["id"]).startswith("p") and s and s >= (20 if r["kind"] == "ota" else 60) and r["kind"] in ("build", "ota"):
+                k = "ota" if r["kind"] == "ota" else r["platform"]
+                for p in (r["project"], None): self.rel.setdefault((p, k), []).append(s)
+        try:
+            if os.lstat(turns.DIR).st_uid != os.getuid() or os.path.getmtime(self.done) == self.stamp: return
+            self.stamp, fresh, top = os.path.getmtime(self.done), False, self.d["at"]
+            for l in Path(self.done).read_text().splitlines():
+                try: x = json.loads(l); at, s = float(x["at"]), float(x["s"]); keys = self.keys(x["cmd"], x["cwd"], x.get("target") or [])
+                except (ValueError, KeyError, TypeError): continue
+                if at <= self.d["at"] or s < 5: continue
+                for k in keys: self.d["took"][k] = (self.d["took"].pop(k, []) + [s])[-7:]
+                fresh, top = True, max(top, at)
+            if fresh:
+                self.d = {"at": top, "took": dict(list(self.d["took"].items())[-400:])}
+                Path(self.path + ".tmp").write_text(json.dumps(self.d, ensure_ascii=False)); os.replace(self.path + ".tmp", self.path)
+        except OSError: pass
+    def one(self, project, k): return self.middle(self.rel.get((project, k))) or self.middle(self.rel.get((None, k))) or self.USUAL.get(k, 600)
+    def of(self, project, target): return round(sum(self.one(project, k) for k in target) or 600)
+    def turn(self, t, project, target):
+        return round(next((m for m in (self.middle(self.d["took"].get(k)) for k in self.keys(t.get("cmd"), t.get("cwd"), target)) if m), None) or self.of(project, target))
+
+_targets = {}
+def build_turns(agents, line, procs, going, pace):
     """Qui compila, amb torn o sense, i qui s'espera. None si la cua no està activada."""
     if not line and not os.path.exists(os.path.join(turns.TOOLS, "turns-hook.sh")): return None
     project_of = {a["id"]: a["project"] for a in agents}
     def who(t): s = t.get("sid") or ""; return next((i for i in (s[:8], s[-8:]) if i in project_of), None)  # Codex es reconeix pel final
-    out = [{"id": t["id"], "project": project_of.get(who(t)) or project_of_dir(t.get("cwd")), "aid": who(t), "cmd": clean(t.get("cmd") or "", 160), "asked": t.get("asked"), "since": t.get("since")} for t in line]
-    out += [{"id": "p%d" % p["pid"], "project": p["project"], "aid": p["agent"], "cmd": p["label"], "asked": p["start"], "since": p["start"], "loose": True} for p in procs if p["loose"]]
+    def target(t):
+        """El que compila ara mateix segons els seus processos; si encara s'espera, el que diu l'ordre."""
+        now = {x for x in going.get(t["pid"], ()) if x in ("ios", "android")}
+        if now: return sorted(now)
+        if t["id"] not in _targets:
+            try: _targets[t["id"]] = t["target"] if t.get("target") else sorted(turns.targets(t.get("cmd") or "", t.get("cwd")) - {"?"})
+            except Exception: _targets[t["id"]] = []
+        return _targets[t["id"]]
+    home = lambda t: project_of.get(who(t)) or project_of_dir(t.get("cwd"))
+    out = [{"target": target(t), "id": t["id"], "expect": t.get("since") and pace.turn(t, home(t), target(t)), "project": home(t), "aid": who(t), "cmd": clean(t.get("cmd") or "", 160), "asked": t.get("asked"), "since": t.get("since")} for t in line]
+    both = lambda p: ["ios", "android"] if p["rel"] == "all" else [p["rel"]]
+    out += [{"target": both(p), "expect": pace.of(p["project"], both(p)), "id": "p%d" % p["pid"], "project": p["project"], "aid": p["agent"], "cmd": p["label"], "asked": p["start"], "since": p["start"], "loose": True} for p in procs]
     return sorted(out, key=lambda t: (not t["since"], t["asked"] or 0))
 
 def dump(x): return json.dumps(x, ensure_ascii=False, separators=(",", ":"))

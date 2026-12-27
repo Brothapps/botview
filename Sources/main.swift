@@ -12,6 +12,71 @@ struct Agent: Decodable { let id: String; let tool: String; let name: String; le
 struct Tab: Decodable { let tty: String; let app: String }
 struct Snapshot: Decodable { let agents: [Agent] }
 
+/// The same symbols identify each branch in the overview and in the native menu.
+private struct AgentGroup {
+    let title: String
+    let symbol: String
+    let color: NSColor
+    let agents: [Agent]
+
+    var icon: NSImage? {
+        NSImage(systemSymbolName: symbol, accessibilityDescription: title)?
+            .withSymbolConfiguration(.init(paletteColors: [color]))
+    }
+}
+
+private final class MenuOverview: NSView {
+    private let groups: [AgentGroup]
+
+    init(_ groups: [AgentGroup]) {
+        self.groups = groups
+        super.init(frame: NSRect(x: 0, y: 0, width: 310, height: 82))
+        autoresizingMask = [.width]
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        setAccessibilityLabel("Botview, " + groups.map { "\($0.title) \($0.agents.count)" }.joined(separator: ", "))
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let card = bounds.insetBy(dx: 5, dy: 3)
+        NSColor(srgbRed: 0.086, green: 0.102, blue: 0.169, alpha: 1).setFill()
+        NSBezierPath(roundedRect: card, xRadius: 12, yRadius: 12).fill()
+        NSColor.white.withAlphaComponent(0.14).setFill()
+        for x in stride(from: CGFloat(15), to: card.maxX - 6, by: 10) {
+            for y in stride(from: CGFloat(12), to: card.maxY - 5, by: 10) {
+                NSBezierPath(ovalIn: NSRect(x: x, y: y, width: 1.5, height: 1.5)).fill()
+            }
+        }
+
+        func label(_ text: String, _ font: NSFont, _ x: CGFloat, _ y: CGFloat) {
+            (text as NSString).draw(at: NSPoint(x: x, y: y), withAttributes: [.font: font, .foregroundColor: NSColor.white])
+        }
+        let step = (card.width - 14) / CGFloat(groups.count)
+        let branch = NSBezierPath()
+        branch.move(to: NSPoint(x: 26, y: 54))
+        branch.curve(to: NSPoint(x: 12 + step / 2, y: 27),
+                     controlPoint1: NSPoint(x: 26, y: 29), controlPoint2: NSPoint(x: 32, y: 27))
+        branch.line(to: NSPoint(x: card.maxX - step / 2, y: 27))
+        branch.lineWidth = 2
+        NSColor.systemBlue.setStroke()
+        branch.stroke()
+        NSApp.applicationIconImage.draw(in: NSRect(x: 10, y: 42, width: 32, height: 32))
+        label("Botview", .systemFont(ofSize: 16, weight: .bold), 44, 49)
+
+        for (index, group) in groups.enumerated() {
+            let x = 17 + CGFloat(index) * step
+            let pill = NSRect(x: x, y: 14, width: step - 10, height: 26)
+            NSColor(srgbRed: 0.18, green: 0.21, blue: 0.31, alpha: 1).setFill()
+            NSBezierPath(roundedRect: pill, xRadius: 9, yRadius: 9).fill()
+            group.icon?.draw(in: NSRect(x: x + 7, y: 19, width: 16, height: 16))
+            let count = String(group.agents.count)
+            label(count, .monospacedDigitSystemFont(ofSize: count.count > 3 ? 10 : 13, weight: .semibold), x + 28, 19)
+        }
+    }
+}
+
 /// Executa el recol·lector i entrega cada línia de JSON.
 final class Collector {
     var onLine: ((Data) -> Void)?
@@ -177,6 +242,49 @@ enum Focus {
     static let reopen = "n=0; while kill -0 \"$1\" 2>/dev/null; do n=$((n+1)); [ $n -gt 200 ] && exit 1; sleep 0.1; done; open \"$2\""
 }
 
+/// Once a day it asks GitHub for the number of the latest version. It sends nothing about the person or the Mac, installs nothing, and can be switched off.
+@MainActor final class Updates: NSObject, ObservableObject, NSMenuItemValidation {
+    static let shared = Updates()
+    /// The new version, when there is one.
+    @Published private(set) var version: String?
+    private weak var window: NSWindow?
+    private let store = UserDefaults.standard, repo = "botview"
+    private var here: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
+    private var on: Bool { get { store.object(forKey: "updates.on") as? Bool ?? true } set { store.set(newValue, forKey: "updates.on") } }
+    nonisolated static func newer(_ a: String, than b: String) -> Bool { a.range(of: "^[0-9]+([.][0-9]+)*$", options: .regularExpression) != nil && a.compare(b, options: .numeric) == .orderedDescending }
+
+    /// Tests and command-line runs never connect; "--update" shows them the notice.
+    func start(_ w: NSWindow) {
+        window = w; let a = CommandLine.arguments.dropFirst()
+        if a.contains(where: { $0.hasPrefix("--") }) { if a.contains("--update") { found("9.9.9") }; return }
+        if on, let v = store.string(forKey: "updates.version") { found(v) }
+        check(); Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in Task { @MainActor in Updates.shared.check() } }
+    }
+    private func check() {
+        guard on, abs(Date().timeIntervalSince1970 - store.double(forKey: "updates.asked")) > 20 * 3600 else { return }
+        store.set(Date().timeIntervalSince1970, forKey: "updates.asked")
+        Task {
+            struct Release: Decodable { let tag_name: String }
+            guard let (d, _) = try? await URLSession(configuration: .ephemeral).data(from: URL(string: "https://api.github.com/repos/Brothapps/\(repo)/releases/latest")!), let r = try? JSONDecoder().decode(Release.self, from: d) else { return }
+            let v = r.tag_name.hasPrefix("v") ? String(r.tag_name.dropFirst()) : r.tag_name; store.set(v, forKey: "updates.version"); if on { found(v) }
+        }
+    }
+    private func found(_ v: String) {
+        guard Self.newer(v, than: here) else { return }
+        version = v; bar?.removeFromParent(); let b = NSButton(title: L("Baixa la versió \(v)"), target: self, action: #selector(download)); b.bezelStyle = .rounded; b.controlSize = .small; b.bezelColor = .systemGreen; b.sizeToFit()
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: b.frame.width + 12, height: 28)); b.setFrameOrigin(NSPoint(x: 0, y: (28 - b.frame.height) / 2)); box.addSubview(b)
+        let t = NSTitlebarAccessoryViewController(); t.view = box; t.layoutAttribute = .trailing; window?.addTitlebarAccessoryViewController(t); bar = t
+    }
+    private var bar: NSTitlebarAccessoryViewController?
+    @objc func download() { NSWorkspace.shared.open(URL(string: "https://github.com/Brothapps/\(repo)/releases/latest")!) }
+    @objc private func toggle() { on.toggle(); if on { store.removeObject(forKey: "updates.asked"); check() } else { version = nil; bar?.removeFromParent(); bar = nil } }
+    var items: [NSMenuItem] { [(L("Tens l'última versió"), #selector(download)), (L("Avisa'm de versions noves"), #selector(toggle))].map { let i = NSMenuItem(title: $0.0, action: $0.1, keyEquivalent: ""); i.target = self; return i } }
+    func validateMenuItem(_ i: NSMenuItem) -> Bool {
+        if i.action == #selector(toggle) { i.state = on ? .on : .off; return true }
+        i.title = version.map { L("Baixa la versió \($0)") } ?? L("Tens l'última versió"); return version != nil
+    }
+}
+
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate, WKScriptMessageHandler, WKNavigationDelegate {
     private let collector = Collector()
     private var window: NSWindow!
@@ -198,6 +306,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        Updates.shared.start(window)
         window.title = "Botview"
         window.contentView = web
         window.isReleasedWhenClosed = false
@@ -294,33 +403,63 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        for (status, title) in [("waiting", L("T'esperen")), ("working", L("Treballant")), ("background", L("En marxa")), ("done", L("Acabats"))] {
-            let list = agents.filter { $0.status == status }
-            if list.isEmpty { continue }
-            menu.addItem(.sectionHeader(title: title))
-            for a in list {
+        let states: [(String, String, String, NSColor)] = [
+            ("waiting", L("T'esperen"), "hand.raised.fill", .systemYellow),
+            ("working", L("Treballant"), "bolt.fill", .systemBlue),
+            ("background", L("En marxa"), "waveform", .systemPurple),
+            ("done", L("Acabats"), "checkmark.circle", .systemGreen)
+        ]
+        let groups = states.map { status, title, symbol, color in
+            AgentGroup(title: title, symbol: symbol, color: color, agents: agents.filter { $0.status == status })
+        }
+        let overview = NSMenuItem()
+        overview.view = MenuOverview(groups)
+        overview.isEnabled = false
+        menu.addItem(overview)
+        for group in groups where !group.agents.isEmpty {
+            menu.addItem(.sectionHeader(title: "\(group.title) · \(group.agents.count)"))
+            for a in group.agents {
                 let i = NSMenuItem(title: a.name, action: #selector(open(_:)), keyEquivalent: "")
+                i.image = group.icon
                 i.subtitle = a.project.map { "\(a.tool), \($0)" } ?? L("\(a.tool), sense projecte")
                 i.representedObject = a.id
                 i.target = self
                 menu.addItem(i)
             }
         }
-        if menu.items.isEmpty { menu.addItem(withTitle: L("Cap agent obert"), action: nil, keyEquivalent: "") }
+        if groups.allSatisfy({ $0.agents.isEmpty }) { menu.addItem(withTitle: L("Cap agent obert"), action: nil, keyEquivalent: "") }
         menu.addItem(.separator())
-        menu.addItem(withTitle: L("Obre el mapa"), action: #selector(show), keyEquivalent: "").target = self
+        func decorate(_ item: NSMenuItem, _ symbol: String) {
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        }
+        let map = menu.addItem(withTitle: L("Obre el mapa"), action: #selector(show), keyEquivalent: "")
+        map.target = self
+        decorate(map, "map.fill")
         let login = menu.addItem(withTitle: L("Obre en iniciar sessió"), action: #selector(toggleLogin), keyEquivalent: "")
+        decorate(login, "power")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         let queue = menu.addItem(withTitle: L("Compila per torns"), action: #selector(toggleTurns), keyEquivalent: "")
+        decorate(queue, "square.stack.3d.up")
         queue.target = self
         queue.state = FileManager.default.fileExists(atPath: turnsOn) ? .on : .off
         menu.addItem(.separator())
         let tongue = menu.addItem(withTitle: L("Idioma"), action: nil, keyEquivalent: ""), list = NSMenu()
         LanguageMenu.shared.items.forEach(list.addItem)
+        decorate(tongue, "globe")
         tongue.submenu = list
-        Links.shared.items.forEach(menu.addItem)
-        menu.addItem(withTitle: L("Surt de Botview"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        menu.addItem(.separator())
+        for link in Links.shared.items {
+            decorate(link, "arrow.up.right.square")
+            menu.addItem(link)
+        }
+        for (index, update) in Updates.shared.items.enumerated() {
+            decorate(update, index == 0 ? "arrow.down.circle" : "bell")
+            menu.addItem(update)
+        }
+        menu.addItem(.separator())
+        let quit = menu.addItem(withTitle: L("Surt de Botview"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        decorate(quit, "rectangle.portrait.and.arrow.right")
     }
 
     private var turnsOn: String { NSHomeDirectory() + "/Library/Application Support/Botview/tools/turns-hook.sh" }
@@ -367,7 +506,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             main.addItem(top)
         }
         func item(_ t: String, _ s: Selector, _ k: String) -> NSMenuItem { NSMenuItem(title: t, action: s, keyEquivalent: k) }
-        add("Botview", [Links.shared.aboutItem, .separator(),
+        add("Botview", [Links.shared.aboutItem] + Updates.shared.items + [.separator(),
                               item(L("Amaga Botview"), #selector(NSApplication.hide(_:)), "h"), item(L("Surt de Botview"), #selector(NSApplication.terminate(_:)), "q")])
         add(L("Edició"), [item(L("Copia"), #selector(NSText.copy(_:)), "c"), item(L("Selecciona-ho tot"), #selector(NSText.selectAll(_:)), "a")])
         add(L("Idioma"), LanguageMenu.shared.items)
