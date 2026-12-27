@@ -44,6 +44,14 @@ class Hook(unittest.TestCase):
         for s in ("cd ~/apps/x && nice ./gradlew assembleRelease", "xcodebuild -scheme A archive", "npx expo export --platform ios", "eas build -p ios --local", "bash scripts/publish-update.sh prod", "./build.sh", "swift build -c release", "npm run build:android", "npx expo run:ios"): self.assertTrue(t.heavy(s), s)
     def test_the_rest(self):
         for s in ("ls build", "git commit -m 'gradlew assemble'", "cat build.sh", "eas build -p ios", "eas build:list", "xcodebuild -version", "grep -rn expo export.ts", "npx expo start", "tail -f release.log", "npm run lint", "./gradlew --stop"): self.assertFalse(t.heavy(s), s)
+    def test_inside_scripts(self):
+        """Els agents solen amagar la compilació dins d'un script amb qualsevol nom."""
+        with tempfile.TemporaryDirectory() as d:
+            for n, s in {"ship.sh": "#!/bin/bash\nbash $(dirname \"$0\")/two.sh a", "two.sh": "eas build -p android --local", "cloud.sh": "npx eas-cli build -p android --no-wait", "calm.sh": "# xcodebuild archive\necho hola\nbash calm.sh"}.items():
+                with open(d + "/" + n, "w") as f: f.write(s)
+            for s in ("bash %s/ship.sh > o.log 2>&1" % d, "S=%s; cd /x && nohup bash \"$S/ship.sh\" &" % d, "cd %s && ./ship.sh" % d): self.assertTrue(t.heavy(s, "/"), s)
+            for s in ("bash %s/cloud.sh" % d, "cd %s && ./calm.sh" % d, "cat %s/ship.sh" % d, "bash -n %s/ship.sh" % d, "bash /no/hi/es.sh"): self.assertFalse(t.heavy(s, "/"), s)
+            self.assertEqual(self.ask({"tool_name": "Bash", "cwd": d, "tool_input": {"command": "./ship.sh"}}).returncode, 2)
     def ask(self, d): return subprocess.run([R + "/turns-hook.sh"], input=json.dumps(d), capture_output=True, text=True)
     def test_every_tool(self):
         s = "cd /x && ./gradlew assembleRelease --x 'a b'"

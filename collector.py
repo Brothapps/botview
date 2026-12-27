@@ -827,6 +827,7 @@ class Collector:
 
         # processos, amb l'agent que els ha obert
         procs = []
+        line = turns.tickets(); queued = {t["pid"] for t in line}
         kinds = {pid: k for pid, k in ((pid, process_kind(r["c"])) for pid, r in rows.items()) if k}
         for pid, k in kinds.items():
             r, up, owner, nested, seen = rows[pid], rows[pid]["pp"], None, False, set()
@@ -836,9 +837,10 @@ class Collector:
                 if up in pid_sid: owner = pid_sid[up]; break
                 up = rows[up]["pp"]
             if nested: continue
+            loose = bool(k[1]) and k[1][0] == "build" and not (seen | {pid}) & queued and not (re.search(r"\beas(?:-cli\S*)?\s+build\b", r["c"]) and "--local" not in r["c"])
             proj = project_in(r["c"]) or project_of.get((owner or "")[:8]) or (project_of_dir(cwd_of(pid)) if k[1] else None)
             procs.append({"pid": pid, "label": k[0], "project": proj, "agent": owner and owner[:8], "start": round((now - r["age"]) / 10) * 10,
-                          "cpu": round(r["cpu"] / 5) * 5, "mb": round(r["mb"] / 50) * 50, "rel": k[1]})
+                          "cpu": round(r["cpu"] / 5) * 5, "mb": round(r["mb"] / 50) * 50, "rel": k[1], "loose": loose})
 
         # publicacions: les ordres dels agents i, si un script les amaga, el procés mateix
         rel = {k: dict(v) for k, v in self.past.items()}
@@ -890,7 +892,7 @@ class Collector:
         for f in glob.glob(APPS + "/*/.expo/eoas-last-publish-prod") + glob.glob(APPS + "/*/*/.expo/eoas-last-publish-prod"):
             p = project_in(f)
             if p: last_ota[p] = max(last_ota.get(p, 0), os.path.getmtime(f))
-        return {"v": 1, "at": now, "days": DAYS, "agents": agents, "releases": shown, "processes": procs[:60], "icons": icons, "lastOta": last_ota, "turns": build_turns(agents), "devices": devices(agents)}
+        return {"v": 1, "at": now, "days": DAYS, "agents": agents, "releases": shown, "processes": procs[:60], "icons": icons, "lastOta": last_ota, "turns": build_turns(agents, line, procs), "devices": devices(agents)}
 
     def codex_names(self, now):
         f = HOME + "/.codex/session_index.jsonl"
@@ -942,12 +944,14 @@ def devices(agents, path=DEVICES, points=90):
                 "since": s.get("statsSince"), "mac": s.get("mac"), "macHist": thin(s.get("macHist") or [])}
     except (OSError, ValueError, KeyError, TypeError, AttributeError): return None
 
-def build_turns(agents):
-    """Qui compila i qui s'espera, si els agents fan servir turns.py."""
+def build_turns(agents, line, procs):
+    """Qui compila, amb torn o sense, i qui s'espera. None si la cua no està activada."""
+    if not line and not os.path.exists(os.path.join(turns.TOOLS, "turns-hook.sh")): return None
     project_of = {a["id"]: a["project"] for a in agents}
     def who(t): s = t.get("sid") or ""; return next((i for i in (s[:8], s[-8:]) if i in project_of), None)  # Codex es reconeix pel final
-    try: return [{"id": t["id"], "project": project_of.get(who(t)) or project_of_dir(t["cwd"]), "aid": who(t), "cmd": clean(t["cmd"], 160), "asked": t["asked"], "since": t.get("since")} for t in turns.tickets()]
-    except (KeyError, TypeError): return []
+    out = [{"id": t["id"], "project": project_of.get(who(t)) or project_of_dir(t.get("cwd")), "aid": who(t), "cmd": clean(t.get("cmd") or "", 160), "asked": t.get("asked"), "since": t.get("since")} for t in line]
+    out += [{"id": "p%d" % p["pid"], "project": p["project"], "aid": p["agent"], "cmd": p["label"], "asked": p["start"], "since": p["start"], "loose": True} for p in procs if p["loose"]]
+    return sorted(out, key=lambda t: (not t["since"], t["asked"] or 0))
 
 def dump(x): return json.dumps(x, ensure_ascii=False, separators=(",", ":"))
 

@@ -92,8 +92,40 @@ def run(args, sid=None):
 
 MAYBE = re.compile(r"gradle|xcodebuild|\beas|expo|swift|flutter|fastlane|publish|release|build|ota\b", re.I)
 SCRIPT = re.compile(r"(?:^|[-_.])(?:build|release|publish|ota|archive)(?:[-_.]|$)", re.I)
-def heavy(command):
-    """Whether a shell command builds something here. Builds in the cloud do not count."""
+RUNS = re.compile(r"^(?:(?:[A-Za-z_]\w*=\S*|nice(?: -n ?\d+)?|time|nohup|caffeinate(?: -\w+)*|env|exec|source|\.|bash|sh|zsh|then|do|else|if|!)\s+)*(\S+\.sh)(?=\s|$)")
+def scripts(command, cwd):
+    """The shell scripts a command runs, as full paths. It follows cd and plain variables, which is how agents write them."""
+    import collector as c
+    names, found = {"HOME": os.path.expanduser("~")}, []
+    text = re.sub(r"(?m)^\s*#.*$", "", c.HEREDOC.sub("\n", command).replace("\\\n", " "))
+    fill = lambda x: os.path.expanduser(re.sub(r"\$\{?(\w+)\}?", lambda m: names.get(m[1], m[0]), x))
+    for seg in re.split(r"\n|;|&&|\|\|?|&(?!\d)|[(){}`]", re.sub(r"['\"]", "", text)):
+        seg = seg.strip()
+        for n, v in re.findall(r"(?:^|\s)([A-Za-z_]\w*)=(\S+)", seg): names[n] = fill(v)
+        m = re.match(r"cd\s+(\S+)", seg)
+        if m: cwd = os.path.join(cwd, fill(m[1]))
+        m = RUNS.match(seg)
+        if m: found.append((os.path.normpath(os.path.join(cwd, fill(m[1]))), cwd))
+    return found
+
+def heavy(command, cwd=None, seen=None):
+    """Whether a shell command builds something here, by itself or inside a script it runs. Builds in the cloud do not count."""
+    if builds(command): return True
+    if ".sh" not in command: return False
+    seen = set() if seen is None else seen
+    for path, there in scripts(command, cwd or os.getcwd()):
+        if path in seen or len(seen) > 20: continue
+        seen.add(path)
+        try:
+            if os.path.getsize(path) > 200_000: continue
+            with open(path, encoding="utf-8", errors="replace") as f: s = f.read()
+        except OSError: continue
+        d = os.path.dirname(path)
+        s = re.sub(r"\$\(\s*dirname\s+[\"']?\$(?:0|\{BASH_SOURCE\[0\]\}|\{BASH_SOURCE\}|BASH_SOURCE)[\"']?\s*\)", lambda m: d, s)
+        if heavy(re.sub(r"(?m)^\s*#.*$", "", s), there, seen): return True
+    return False
+
+def builds(command):
     if not MAYBE.search(command): return False
     import collector as c
     s = re.sub(r"'[^']*'|\"[^\"]*\"", "Q", c.HEREDOC.sub("\n", command).replace("\\\n", " "))
@@ -115,7 +147,7 @@ def hook(d):
     if isinstance(i, str): i = json.loads(i)
     cmd = i.get("command") or ""
     if isinstance(cmd, list): cmd = cmd[2] if len(cmd) == 3 and cmd[1] in ("-c", "-lc") else shlex.join(cmd)
-    if (d.get("tool_name") or d.get("toolName") or "").lower() not in ("bash", "shell", "run_shell_command") or "turns.py" in cmd or not heavy(cmd): return None
+    if (d.get("tool_name") or d.get("toolName") or "").lower() not in ("bash", "shell", "run_shell_command") or "turns.py" in cmd or not heavy(cmd, d.get("cwd")): return None
     sid = re.sub(r"[^\w-]", "", str(d.get("session_id") or d.get("sessionId") or "")) or "none"
     return ("Builds on this Mac take turns so it does not choke. Run this instead, in the background or with a long timeout because it may wait in the queue: "
             + shlex.join(["/usr/bin/python3", os.path.abspath(__file__), "run", "--sid", sid, "--", "/bin/bash", "-c", cmd]))
