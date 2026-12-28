@@ -314,7 +314,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         window.delegate = self
         window.center()
         window.setFrameAutosaveName("main")
-        if !CommandLine.arguments.contains("--background") { show() }
+        if CommandLine.arguments.contains("--background") { NSApp.setActivationPolicy(.accessory) } else { show() }
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "point.3.connected.trianglepath.dotted", accessibilityDescription: "Botview")
@@ -351,10 +351,27 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
     func applicationWillTerminate(_ n: Notification) { collector.stop() }
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
+    /// Sense finestra, l'app marxa del Dock i es queda a la barra de menús.
+    func windowWillClose(_ n: Notification) {
+        DispatchQueue.main.async { [self] in if !window.isVisible, !window.isMiniaturized { NSApp.setActivationPolicy(.accessory) } }
+    }
+    /// Amb la finestra oberta, ⌘Q ho pregunta abans. Si només queda la icona de la barra de menús, surt directament.
+    @objc func askQuit() {
+        guard NSApp.modalWindow == nil else { return }
+        guard window.isVisible || window.isMiniaturized else { NSApp.terminate(nil); return }
+        let a = NSAlert()
+        a.messageText = L("Vols sortir de Botview?")
+        a.informativeText = L("Si només tanques la finestra, Botview continua a la barra de menús.")
+        a.addButton(withTitle: L("Surt de Botview"))
+        a.addButton(withTitle: L("Cancel·la"))
+        NSApp.activate()
+        if a.runModal() == .alertFirstButtonReturn { NSApp.terminate(nil) }
+    }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { show(); return true }
 
     @objc private func show() {
         push()
+        NSApp.setActivationPolicy(.regular)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -506,8 +523,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             main.addItem(top)
         }
         func item(_ t: String, _ s: Selector, _ k: String) -> NSMenuItem { NSMenuItem(title: t, action: s, keyEquivalent: k) }
+        let quit = item(L("Surt de Botview"), #selector(askQuit), "q")
+        quit.target = self
         add("Botview", [Links.shared.aboutItem] + Updates.shared.items + [.separator(),
-                              item(L("Amaga Botview"), #selector(NSApplication.hide(_:)), "h"), item(L("Surt de Botview"), #selector(NSApplication.terminate(_:)), "q")])
+                              item(L("Amaga Botview"), #selector(NSApplication.hide(_:)), "h"), quit])
         add(L("Edició"), [item(L("Copia"), #selector(NSText.copy(_:)), "c"), item(L("Selecciona-ho tot"), #selector(NSText.selectAll(_:)), "a")])
         add(L("Idioma"), LanguageMenu.shared.items)
         add(L("Finestra"), [item(L("Tanca"), #selector(NSWindow.performClose(_:)), "w"), item(L("Minimitza"), #selector(NSWindow.performMiniaturize(_:)), "m"),
