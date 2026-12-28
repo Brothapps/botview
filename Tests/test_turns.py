@@ -38,6 +38,27 @@ class Queue(unittest.TestCase):
         self.assertEqual([x["id"] for x in t.arrange([w("a", since=1, moves=True), w("b", moves=True), w("old"), w("c", moves=True), w("d", moves=True)])], ["a", "d", "old", "b", "c"])
         with open(t.DIR + "/.order", "w") as f: f.write("broken")
         self.assertEqual(len(t.arrange([w("a"), w("b")])), 2)
+    def test_two_queues(self):
+        """Una OTA no s'espera darrere d'una build, però sí darrere d'una altra OTA."""
+        bin = self.d.name + "/eas"  # un «eas» de mentida, que només apunta què li demanen
+        with open(bin, "w") as f: f.write("#!/bin/bash\necho +$2 >> %s; until [ -e %s/$2 ]; do sleep .1; done; echo -$2 >> %s\n" % (self.log, self.d.name, self.log))
+        os.chmod(bin, 0o755); self.env["PATH"] = self.d.name + ":" + self.env["PATH"]; log = lambda: open(self.log).read().split() if os.path.exists(self.log) else []
+        hold = "until [ -e %s/%s ]; do sleep .1; done" % (self.d.name, "go"); l = [self.go(hold)]; self.assertTrue(self.until(lambda: any(x.get("since") for x in t.tickets())))
+        l.append(self.go("echo b2 >> " + self.log)); self.assertTrue(self.until(lambda: len(t.tickets()) == 2))
+        for n in ("o1", "o2"): l.append(self.go("eas update " + n)); self.assertTrue(self.until(lambda: len(t.tickets()) == len(l)))
+        self.assertTrue(self.until(lambda: log() == ["+o1"])); self.assertEqual([t.lane(x) for x in t.tickets()], ["build", "build", "ota", "ota"])
+        open(self.d.name + "/o1", "w").close(); self.assertTrue(self.until(lambda: log() == ["+o1", "-o1", "+o2"]))  # la build segueix esperant
+        for n in ("o2", "go"): open(self.d.name + "/" + n, "w").close()
+        for p in l: self.assertEqual(p.wait(60), 0)
+        self.assertEqual(sorted(log()), sorted(["+o1", "-o1", "+o2", "-o2", "b2"]))
+    def test_lanes(self):
+        os.makedirs(t.DIR); w = lambda i, q=None, **k: {"id": i, "moves": True} | ({"lane": q} if q else {}) | k; L, t.LIMIT = t.LIMIT, 2; yes, no = lambda: True, lambda: False
+        l = [w("b1", "build", since=1), w("b2", "build", since=2), w("b3", "build"), w("o1", "ota"), w("o2", "ota")]
+        self.assertTrue(t.may_start("o1", l, 999, no)); self.assertFalse(t.may_start("o2", l, 999, yes)); self.assertFalse(t.may_start("b3", l, 999, yes))
+        self.assertTrue(t.may_start("b1", [w("o1", "ota", since=998), w("b1", "build")], 999, no))  # ni una build darrere d'una OTA
+        self.assertFalse(t.may_start("b1", [w("old"), w("b1", "build")], 999, yes)); t.LIMIT = L  # una versió anterior fa cua amb les builds
+        with open(t.DIR + "/.order", "w") as f: json.dump(["o2", "o1"], f)
+        self.assertEqual([x["id"] for x in t.arrange([w("b1", "build"), {"id": "old"}, w("o1", "ota"), w("b2", "build"), w("o2", "ota")])], ["b1", "old", "o2", "b2", "o1"])
     def test_killed_owner_frees_the_turn(self):
         a = self.go("exec sleep 5"); self.assertTrue(self.until(lambda: any(x.get("since") for x in t.tickets())))
         b = self.go("exit 7"); self.assertTrue(self.until(lambda: len(t.tickets()) == 2)); os.kill(a.pid, signal.SIGKILL); a.wait(); self.assertEqual(b.wait(60), 7)

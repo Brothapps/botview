@@ -2,12 +2,13 @@
 """Turns for heavy work, so that several agents do not build at the same time and choke the Mac.
 
     turns.py run -- ./gradlew assembleRelease      waits for its turn, runs it, and returns its exit code
-    turns.py list                                  who is building and who is waiting
+    turns.py list                                  who is running and who is waiting, in each queue
     turns.py order ID ID…                          changes who goes next among those waiting (what dragging does in Botview)
     turns.py on | off                              makes Claude Code, Codex, Gemini, Copilot and opencode send their builds here
     turns.py hook                                  what those tools call before each command (through turns-hook.sh, which is faster)
 
-One build always goes ahead. A second one joins only when the Mac has room for it (BOTVIEW_BUILDS changes the limit).
+There are two queues, one for builds and one for OTA updates, so a short update never waits behind a long build.
+In each one, the first always goes ahead. A second one joins only when the Mac has room for it (BOTVIEW_BUILDS changes the limit).
 There is no server: each turn is a locked file, so it ends by itself if its owner finishes, crashes or is closed."""
 import fcntl, json, os, re, shlex, shutil, signal, subprocess, sys, time
 
@@ -24,14 +25,20 @@ def alive(path):
             except BlockingIOError: return json.load(f)
     except (OSError, ValueError): return None
 
+def lane(t):
+    """Which queue a turn is in. Turns asked for by an older version say nothing and wait with the builds, as they expect."""
+    return t.get("lane") or "build"
+
 def arrange(l):
     """Puts the waiting turns in the order chosen by hand; the ones that came later go last. Only those that know about it
     move: a build queued by an older version goes by its number, so it keeps its place and nobody waits for each other."""
     try:
         with open(os.path.join(DIR, ".order")) as f: chosen = {x: i for i, x in enumerate(json.load(f))}
     except (OSError, ValueError, TypeError): return l
-    free = [i for i, t in enumerate(l) if t.get("moves") and not t.get("since")]; out = list(l)
-    for i, t in zip(free, sorted((l[i] for i in free), key=lambda t: chosen.get(t["id"], len(chosen)))): out[i] = t
+    out = list(l)
+    for q in {lane(t) for t in l}:  # each queue on its own, so moving an update never moves a build
+        free = [i for i, t in enumerate(l) if lane(t) == q and t.get("moves") and not t.get("since")]
+        for i, t in zip(free, sorted((l[i] for i in free), key=lambda t: chosen.get(t["id"], len(chosen)))): out[i] = t
     return out
 
 def order(ids):
@@ -59,8 +66,13 @@ def room():
     except (OSError, ValueError, subprocess.SubprocessError): calm = True
     return calm and os.getloadavg()[0] < (os.cpu_count() or 4) * 1.5
 
+def same(me, all_):
+    """The turns in the same queue as this one."""
+    q = next((lane(t) for t in all_ if t["id"] == me), None); return [t for t in all_ if lane(t) == q]
+
 def may_start(me, all_, now, fits=room):
-    """First come, first served. The first build never waits for the load, so the queue always moves."""
+    """First come, first served, looking only at its own queue. The first one never waits for the load, so the queue always moves."""
+    all_ = same(me, all_)
     running, waiting = [t for t in all_ if t.get("since")], [t for t in all_ if not t.get("since")]
     if not waiting or waiting[0]["id"] != me: return False
     if not running: return True
@@ -81,8 +93,8 @@ class Turn:
             with open(os.path.join(DIR, ".lock"), "w") as gate:
                 fcntl.flock(gate, fcntl.LOCK_EX); l = tickets()
                 if may_start(self.id, l, time.time()): self.what["since"] = time.time(); self.save(); return
-            ahead = next((i for i, t in enumerate(l) if t["id"] == self.id), 0)
-            if ahead != told: told = ahead; print("Waiting for a turn to build: %d ahead." % ahead, file=sys.stderr, flush=True)
+            ahead = next((i for i, t in enumerate(same(self.id, l)) if t["id"] == self.id), 0)
+            if ahead != told: told = ahead; print("Waiting for a turn to %s: %d ahead." % ("publish" if lane(self.what) == "ota" else "build", ahead), file=sys.stderr, flush=True)
             time.sleep(every)
     def end(self):
         try: os.unlink(self.path)
@@ -114,7 +126,7 @@ def run(args, sid=None):
     child = None
     try: what = sorted(targets(text) - {"?"})
     except Exception: what = []  # only a label: it must not stop a build
-    try: turn = Turn(cmd=text[:300], cwd=os.getcwd(), sid=sid, target=what)
+    try: turn = Turn(cmd=text[:300], cwd=os.getcwd(), sid=sid, target=what, lane="ota" if what == ["ota"] else "build")
     except OSError as e: print("No turn could be asked for (%s), so it builds now." % e, file=sys.stderr); calm(); os.execvp(args[0], args)
     def stop(n, _):
         if child: child.send_signal(n)
@@ -274,7 +286,7 @@ if __name__ == "__main__":
         if a[:1] == ["--sid"]: sid, a = a[1], a[2:]
         sys.exit(run(a[1:] if a[:1] == ["--"] else a, sid))
     elif mode == "list":
-        for t in tickets(): print("%-8s %5d min  %s  %s" % ("building" if t.get("since") else "waiting", (time.time() - (t.get("since") or t["asked"])) / 60, os.path.basename(t["cwd"]), t["cmd"][:90]))
+        for t in tickets(): print("%-5s  %-8s %5d min  %s  %s" % (lane(t), "running" if t.get("since") else "waiting", (time.time() - (t.get("since") or t["asked"])) / 60, os.path.basename(t["cwd"]), t["cmd"][:90]))
     elif mode == "order": sys.exit(order(a[1:]))
     elif mode == "refresh":  # Botview calls it when it opens, so a new version also updates the copy
         if os.path.exists(os.path.join(TOOLS, "turns-hook.sh")): install()
