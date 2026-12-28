@@ -114,6 +114,16 @@ class Hook(unittest.TestCase):
             for s, want in (("bash %s/compila.sh ios" % d, {"ios"}), ("/bin/bash %s/compila.sh android > log" % d, {"android"}), ("/usr/bin/env bash -e %s/compila.sh ios" % d, {"ios"}), ("./gradlew assembleRelease", {"android"}), ("xcodebuild -scheme A archive", {"ios"}), ("xcodebuild -scheme A -destination platform=macOS build", {"mac"}), ("swift build", {"mac"}), ("bash scripts/publish-update.sh prod", {"ota"}),
                             ("eas build -p all --local", {"ios", "android"}), ("npx expo export -p web", {"web"}), ("bash %s/build.sh" % d, {"ios", "android"}), ("bash %s/build.sh joc android" % d, {"android"}), ("./no/hi/es/build.sh", {"?"}), ("ls", set())):
                 self.assertEqual(t.targets(s, "/"), want, s)
+    def test_github(self):
+        """Publicar a GitHub té cua pròpia, encara que l'script també sàpiga compilar."""
+        with tempfile.TemporaryDirectory() as d:
+            with open(d + "/build.sh", "w") as f: f.write("swift build -c release")
+            with open(d + "/release.sh", "w") as f: f.write('r=$1; mode=${2:-}\nif [ "$mode" = --publish ]; then\n  if [ -z "$r" ]; then\n    echo no\n  fi\n  gh release create v1 a.dmg \\\n    --notes "x"\n  exit\nfi\n./build.sh\nif [ "$mode" = --dry ]; then echo prova; exit; fi\nxcrun notarytool submit a.dmg\n')
+            with open(d + "/tot.sh", "w") as f: f.write("./build.sh\ngh release create v1 a.dmg")
+            for s, want, lane in (("gh release create v1 a.dmg", {"github"}, "github"), ("gh -R a/b release upload v1 a.dmg", {"github"}, "github"), ("cd %s && ./release.sh app --publish" % d, {"github"}, "github"), ("cd %s; for a in x y; do (git -C $a push && ./release.sh $a --publish) & done; wait" % d, {"github"}, "github"),
+                                  ("cd %s && ./release.sh app" % d, {"mac"}, "build"), ("cd %s && ./release.sh app --dry" % d, {"mac"}, "build"), ("cd %s && ./tot.sh" % d, {"mac", "github"}, "build"), ("gh release view v1", set(), "build"), ("gh pr create", set(), "build"), ("git push", set(), "build")):
+                self.assertEqual(t.targets(s, "/"), want, s); self.assertEqual(t.lane_for(want), lane, s)
+        self.assertEqual([t.lane_for(x) for x in (["ota"], ["github", "ota"], ["ios", "ota"], [])], ["ota", "ota", "build", "build"])
     def ask(self, d): return subprocess.run([R + "/turns-hook.sh"], input=json.dumps(d), capture_output=True, text=True)
     def test_every_tool(self):
         s = "cd /x && ./gradlew assembleRelease --x 'a b'"

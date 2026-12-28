@@ -952,7 +952,7 @@ def devices(agents, path=DEVICES, points=90):
 
 class Pace:
     """Quant sol trigar cada compilació, segons les anteriors. Només serveix per calcular un progrés aproximat."""
-    USUAL = {"ios": 600, "android": 720, "mac": 180, "web": 120, "ota": 180}
+    USUAL = {"ios": 600, "android": 720, "mac": 180, "web": 120, "ota": 180, "github": 60}
     def __init__(self, path, done=None):
         self.path, self.done, self.stamp, self.rel = path, done or os.path.join(turns.DIR, ".done"), None, {}
         try: self.d = json.loads(Path(path).read_text()); self.d["at"] + 0; self.d["took"].items()

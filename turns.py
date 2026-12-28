@@ -7,7 +7,7 @@
     turns.py on | off                              makes Claude Code, Codex, Gemini, Copilot and opencode send their builds here
     turns.py hook                                  what those tools call before each command (through turns-hook.sh, which is faster)
 
-There are two queues, one for builds and one for OTA updates, so a short update never waits behind a long build.
+There are three queues, for builds, OTA updates and GitHub releases, so something short never waits behind a long build.
 In each one, the first always goes ahead. A second one joins only when the Mac has room for it (BOTVIEW_BUILDS changes the limit).
 There is no server: each turn is a locked file, so it ends by itself if its owner finishes, crashes or is closed."""
 import fcntl, json, os, re, shlex, shutil, signal, subprocess, sys, time
@@ -28,6 +28,10 @@ def alive(path):
 def lane(t):
     """Which queue a turn is in. Turns asked for by an older version say nothing and wait with the builds, as they expect."""
     return t.get("lane") or "build"
+
+def lane_for(what):
+    """A command that also builds waits with the builds."""
+    return "build" if not what or set(what) - {"ota", "github"} else "ota" if "ota" in what else "github"
 
 def arrange(l):
     """Puts the waiting turns in the order chosen by hand; the ones that came later go last. Only those that know about it
@@ -94,7 +98,7 @@ class Turn:
                 fcntl.flock(gate, fcntl.LOCK_EX); l = tickets()
                 if may_start(self.id, l, time.time()): self.what["since"] = time.time(); self.save(); return
             ahead = next((i for i, t in enumerate(same(self.id, l)) if t["id"] == self.id), 0)
-            if ahead != told: told = ahead; print("Waiting for a turn to %s: %d ahead." % ("publish" if lane(self.what) == "ota" else "build", ahead), file=sys.stderr, flush=True)
+            if ahead != told: told = ahead; print("Waiting for a turn to %s: %d ahead." % ("build" if lane(self.what) == "build" else "publish", ahead), file=sys.stderr, flush=True)
             time.sleep(every)
     def end(self):
         try: os.unlink(self.path)
@@ -126,7 +130,7 @@ def run(args, sid=None):
     child = None
     try: what = sorted(targets(text) - {"?"})
     except Exception: what = []  # only a label: it must not stop a build
-    try: turn = Turn(cmd=text[:300], cwd=os.getcwd(), sid=sid, target=what, lane="ota" if what == ["ota"] else "build")
+    try: turn = Turn(cmd=text[:300], cwd=os.getcwd(), sid=sid, target=what, lane=lane_for(what))
     except OSError as e: print("No turn could be asked for (%s), so it builds now." % e, file=sys.stderr); calm(); os.execvp(args[0], args)
     def stop(n, _):
         if child: child.send_signal(n)
@@ -159,9 +163,18 @@ def scripts(command, cwd):
         if m: found.append((os.path.normpath(os.path.join(cwd, fill(m[1]))), cwd, fill(m[2])))
     return found
 
+BRANCH = re.compile(r"""^[ \t]*if \[+ ["']?\$\{?\w+\}?["']? ==? ["']?(--?[a-z][\w-]*)["']? \]+; *then\n(.*?\n?[ \t]*exit\b[^\n]*)\n[ \t]*fi\b""", re.M | re.S)
+def branches(s, words):
+    """A script may do something else and leave when it gets a flag, such as «release.sh app --publish». Only the part that will run counts."""
+    m = BRANCH.search(s)
+    while m:
+        if m[1] in words: return s[:m.start()] + m[2]
+        s = s[:m.start()] + s[m.end():]; m = BRANCH.search(s)
+    return s
+
 MOBILE = {"ios", "android"}
 def targets(command, cwd=None, seen=None):
-    """What a shell command builds for, by itself or inside the scripts it runs: ios, android, mac, web, ota, or "?" when it cannot tell.
+    """What a shell command builds for, by itself or inside the scripts it runs: ios, android, mac, web, ota, github (a release), or "?" when it cannot tell.
     Empty when it builds nothing here. Builds in the cloud do not count."""
     out = builds(command)
     if ".sh" not in command: return out
@@ -177,6 +190,7 @@ def targets(command, cwd=None, seen=None):
         s = re.sub(r"\$\(\s*dirname\s+[\"']?\$(?:0|\{BASH_SOURCE\[0\]\}|\{BASH_SOURCE\}|BASH_SOURCE)[\"']?\s*\)", lambda m: d, s)
         words = re.split(r"[;&|<>]", args)[0].split()
         s = re.sub(r"[\"']?\$(?:\{([1-9])(?::?-[^}]*)?\}|([1-9]))[\"']?", lambda m: words[int(m[1] or m[2]) - 1].strip("\"'") if int(m[1] or m[2]) <= len(words) else m[0], s)
+        s = branches(s, words)
         found, said = targets(re.sub(r"(?m)^\s*#.*$", "", s), there, seen), set(re.findall(r"\b(ios|android)\b", args.lower()))
         out |= found - (MOBILE - said) if len(said) == 1 and found & said else found  # «build.sh game android» builds only for Android
     return out - {"?"} or out
@@ -197,6 +211,7 @@ def builds(command):
         elif k and k[0] == "ota": out.add("ota")
         elif re.match(r"\S*expo\s+export", x): out.add("web" if re.search(r"(?:-p|--platform)[ =]web\b", x) else "ota")
         elif re.match(r"swift\s+(?:build|test)\b", x): out.add("mac")
+        elif re.match(r"(?:\S*/)?gh\s+(?:-\S+\s+\S+\s+)*release\s+(?:create|upload)\b", x): out.add("github")
         elif re.match(r"flutter\s+build\b", x): out.add(next((p for w, p in (("apk", "android"), ("appbundle", "android"), ("ipa", "ios"), ("ios", "ios"), ("macos", "mac"), ("web", "web")) if re.search(r"\b%s\b" % w, x)), "?"))
         elif base.endswith(".sh") and SCRIPT.search(base[:-3]) and RUNS.match(seg.strip()): out.add("?")
         elif re.match(r"(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?\S*(?:build:|:build|ota|publish|release)", x): out |= set(re.findall(r"\b(ios|android|web)\b", x)) or {"?"}
@@ -286,7 +301,7 @@ if __name__ == "__main__":
         if a[:1] == ["--sid"]: sid, a = a[1], a[2:]
         sys.exit(run(a[1:] if a[:1] == ["--"] else a, sid))
     elif mode == "list":
-        for t in tickets(): print("%-5s  %-8s %5d min  %s  %s" % (lane(t), "running" if t.get("since") else "waiting", (time.time() - (t.get("since") or t["asked"])) / 60, os.path.basename(t["cwd"]), t["cmd"][:90]))
+        for t in tickets(): print("%-6s  %-8s %5d min  %s  %s" % (lane(t), "running" if t.get("since") else "waiting", (time.time() - (t.get("since") or t["asked"])) / 60, os.path.basename(t["cwd"]), t["cmd"][:90]))
     elif mode == "order": sys.exit(order(a[1:]))
     elif mode == "refresh":  # Botview calls it when it opens, so a new version also updates the copy
         if os.path.exists(os.path.join(TOOLS, "turns-hook.sh")): install()
