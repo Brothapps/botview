@@ -41,3 +41,6 @@
 "Baixa la versió %@" = "Descargar la versión %@";
 "Tens l'última versió" = "Tienes la última versión";
 "Avisa'm de versions noves" = "Avisarme de versiones nuevas";
+"Vols sortir de Botview?" = "¿Quieres salir de Botview?";
+"Si només tanques la finestra, Botview continua a la barra de menús." = "Si solo cierras la ventana, Botview sigue en la barra de menús.";
+"Cancel·la" = "Cancelar";
