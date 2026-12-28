@@ -21,6 +21,23 @@ class Queue(unittest.TestCase):
         for p in l: self.assertEqual(p.wait(60), 0)
         with open(self.log) as f: self.assertEqual(f.read().split(), ["+a", "-a", "+b", "-b", "+c", "-c"])
         self.assertEqual(t.tickets(), [])
+    def test_changing_the_order(self):
+        """Arrossegar la cua: la que està en marxa no es mou, i la que arriba després va al final."""
+        l = [self.go("until [ -e %s/go ]; do sleep .1; done" % self.d.name)]; self.assertTrue(self.until(lambda: any(x.get("since") for x in t.tickets())))
+        for n in "abc": l.append(self.go("echo %s >> %s" % (n, self.log))); self.assertTrue(self.until(lambda: len(t.tickets()) == len(l)))
+        run, a, b, c = [x["id"] for x in t.tickets()]
+        self.assertEqual(t.order([c, "gone", run, a, c]), 0); self.assertEqual([x["id"] for x in t.tickets()], [run, c, a, b])
+        l.append(self.go("echo d >> " + self.log)); self.assertTrue(self.until(lambda: len(t.tickets()) == 5)); self.assertEqual([x["id"] for x in t.tickets()][1:4], [c, a, b])
+        open(self.d.name + "/go", "w").close()
+        for p in l: self.assertEqual(p.wait(60), 0)
+        with open(self.log) as f: self.assertEqual(f.read().split(), list("cabd"))
+    def test_older_versions_keep_their_place(self):
+        """Un torn d'una versió anterior no sap res de l'ordre: si se'l pogués avançar, tots dos s'esperarien per sempre."""
+        os.makedirs(t.DIR); w = lambda i, **k: {"id": i} | k
+        with open(t.DIR + "/.order", "w") as f: json.dump(["d", "old", "b"], f)
+        self.assertEqual([x["id"] for x in t.arrange([w("a", since=1, moves=True), w("b", moves=True), w("old"), w("c", moves=True), w("d", moves=True)])], ["a", "d", "old", "b", "c"])
+        with open(t.DIR + "/.order", "w") as f: f.write("broken")
+        self.assertEqual(len(t.arrange([w("a"), w("b")])), 2)
     def test_killed_owner_frees_the_turn(self):
         a = self.go("exec sleep 5"); self.assertTrue(self.until(lambda: any(x.get("since") for x in t.tickets())))
         b = self.go("exit 7"); self.assertTrue(self.until(lambda: len(t.tickets()) == 2)); os.kill(a.pid, signal.SIGKILL); a.wait(); self.assertEqual(b.wait(60), 7)

@@ -11,7 +11,7 @@ if [ ! -x "$WORK/venv/bin/pyinstaller" ]; then
   "$WORK/venv/bin/pip" install --quiet --disable-pip-version-check pyinstaller
 fi
 # cada peça es refà només si ha canviat
-( [ "$WORK/dist/collector/collector" -nt collector.py ] || "$WORK/venv/bin/pyinstaller" --noconfirm --onedir --name collector --log-level ERROR \
+( [ "$WORK/dist/collector/collector" -nt collector.py ] && [ "$WORK/dist/collector/collector" -nt turns.py ] || "$WORK/venv/bin/pyinstaller" --noconfirm --onedir --name collector --log-level ERROR \
   --distpath "$WORK/dist" --workpath "$WORK/pyi" --specpath "$WORK" collector.py ) &
 ( [ "$WORK/Botview" -nt Sources/main.swift ] || xcrun swiftc -O -swift-version 5 -target arm64-apple-macos15.0 Sources/main.swift -o "$WORK/Botview" ) &
 ( [ "$WORK/AppIcon.icns" -nt tools/icon.swift ] || { xcrun swiftc tools/icon.swift -o "$WORK/icon" && "$WORK/icon" "$WORK/AppIcon.iconset" && iconutil -c icns "$WORK/AppIcon.iconset" -o "$WORK/AppIcon.icns"; } ) &

@@ -3,6 +3,7 @@
 
     turns.py run -- ./gradlew assembleRelease      waits for its turn, runs it, and returns its exit code
     turns.py list                                  who is building and who is waiting
+    turns.py order ID ID…                          changes who goes next among those waiting (what dragging does in Botview)
     turns.py on | off                              makes Claude Code, Codex, Gemini, Copilot and opencode send their builds here
     turns.py hook                                  what those tools call before each command (through turns-hook.sh, which is faster)
 
@@ -23,13 +24,34 @@ def alive(path):
             except BlockingIOError: return json.load(f)
     except (OSError, ValueError): return None
 
+def arrange(l):
+    """Puts the waiting turns in the order chosen by hand; the ones that came later go last. Only those that know about it
+    move: a build queued by an older version goes by its number, so it keeps its place and nobody waits for each other."""
+    try:
+        with open(os.path.join(DIR, ".order")) as f: chosen = {x: i for i, x in enumerate(json.load(f))}
+    except (OSError, ValueError, TypeError): return l
+    free = [i for i, t in enumerate(l) if t.get("moves") and not t.get("since")]; out = list(l)
+    for i, t in zip(free, sorted((l[i] for i in free), key=lambda t: chosen.get(t["id"], len(chosen)))): out[i] = t
+    return out
+
+def order(ids):
+    """Remembers a new order for the turns that are still waiting."""
+    try:
+        with open(os.path.join(DIR, ".lock"), "w") as gate:
+            fcntl.flock(gate, fcntl.LOCK_EX); there = [t["id"] for t in tickets() if t.get("moves") and not t.get("since")]
+            new = [i for i in dict.fromkeys(ids) if i in there]; path = os.path.join(DIR, ".order")
+            with open(path + ".new", "w") as f: json.dump(new + [i for i in there if i not in new], f)
+            os.replace(path + ".new", path)
+    except OSError as e: print(e, file=sys.stderr); return 1
+    return 0
+
 def tickets():
-    """Every living turn, in the order they were asked for."""
+    """Every living turn, in the order they were asked for or the one chosen by hand."""
     try:
         if os.lstat(DIR).st_uid != os.getuid(): return []  # /tmp is shared: somebody else's folder is not to be trusted
         names = sorted(n for n in os.listdir(DIR) if n.endswith(".json") and n[0] != ".")
     except OSError: return []
-    return [t | {"id": n[:-5]} for n, t in ((n, alive(os.path.join(DIR, n))) for n in names) if t]
+    return arrange([t | {"id": n[:-5]} for n, t in ((n, alive(os.path.join(DIR, n))) for n in names) if t])
 
 def room():
     """Whether the Mac can take one more build next to the one it has."""
@@ -48,7 +70,7 @@ class Turn:
     def __init__(self, **what):
         os.makedirs(DIR, mode=0o700, exist_ok=True)
         if os.lstat(DIR).st_uid != os.getuid(): raise PermissionError(DIR)
-        self.what = what | {"pid": os.getpid(), "asked": time.time()}
+        self.what = what | {"pid": os.getpid(), "asked": time.time(), "moves": True}
         self.id = "%020d-%d" % (time.time_ns(), os.getpid()); self.path = os.path.join(DIR, self.id + ".json")
         hidden = os.path.join(DIR, "." + self.id); self.file = open(hidden, "w+"); fcntl.flock(self.file, fcntl.LOCK_EX)
         self.save(); os.rename(hidden, self.path)  # nobody sees it before it is locked
@@ -207,13 +229,17 @@ def put(path, text):
     with open(path + ".botview", "w") as f: f.write(text)
     os.chmod(path + ".botview", mode); os.replace(path + ".botview", path)
 
+def install():
+    """Copies the tools whole, one by one, because an agent may be starting them right now."""
+    here = os.path.dirname(os.path.abspath(__file__)); os.makedirs(TOOLS, exist_ok=True)
+    for n in FILES:
+        a, b = os.path.join(here, n), os.path.join(TOOLS, n)
+        if os.path.realpath(a) != os.path.realpath(b): shutil.copy(a, b + ".new"); os.replace(b + ".new", b)
+
 def switch(on):
     """Adds or removes only Botview's own entries. A file that cannot be understood is left as it is."""
-    here, done = os.path.dirname(os.path.abspath(__file__)), []
-    if on:
-        os.makedirs(TOOLS, exist_ok=True)
-        for n in FILES:
-            if os.path.realpath(os.path.join(here, n)) != os.path.realpath(os.path.join(TOOLS, n)): shutil.copy(os.path.join(here, n), os.path.join(TOOLS, n))
+    done = []
+    if on: install()
     go, l = places()
     for tool, folder, name, event, entry in l:
         p = os.path.join(HOME, folder, name)
@@ -249,6 +275,9 @@ if __name__ == "__main__":
         sys.exit(run(a[1:] if a[:1] == ["--"] else a, sid))
     elif mode == "list":
         for t in tickets(): print("%-8s %5d min  %s  %s" % ("building" if t.get("since") else "waiting", (time.time() - (t.get("since") or t["asked"])) / 60, os.path.basename(t["cwd"]), t["cmd"][:90]))
+    elif mode == "order": sys.exit(order(a[1:]))
+    elif mode == "refresh":  # Botview calls it when it opens, so a new version also updates the copy
+        if os.path.exists(os.path.join(TOOLS, "turns-hook.sh")): install()
     elif mode in ("on", "off"): print(", ".join(switch(mode == "on")))
     elif mode == "hook":
         try: r = hook(json.load(sys.stdin))

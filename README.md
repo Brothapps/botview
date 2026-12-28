@@ -73,7 +73,7 @@ If several agents share real phones, Botview can show who has each one, the queu
 
 ## Build turns
 
-Several agents building at once can choke a Mac. `turns.py` makes them queue: one build always goes ahead, and a second one joins only if the Mac has room for it. Botview shows who is building, who is waiting and for which platform, with a progress bar. The progress is a guess, based on how long earlier builds took.
+Several agents building at once can choke a Mac. `turns.py` makes them queue: one build always goes ahead, and a second one joins only if the Mac has room for it. Botview shows who is building, who is waiting and for which platform, with a progress bar. Drag the ones that are waiting to change who goes next. The progress is a guess, based on how long earlier builds took.
 
 - By hand: `python3 turns.py run -- ./gradlew assembleRelease`. The turn ends by itself, even if the build crashes.
 - On its own: turn on **Take turns to build** in the menu bar icon, or run `python3 turns.py on`. It adds a hook to Claude Code, Codex, Gemini, Copilot and opencode, whichever you have, and `off` removes it. In Codex you accept it once with `/hooks`. Cursor, Aider and the rest need the command above.

@@ -1001,10 +1001,10 @@ def build_turns(agents, line, procs, going, pace):
             except Exception: _targets[t["id"]] = []
         return _targets[t["id"]]
     home = lambda t: project_of.get(who(t)) or project_of_dir(t.get("cwd"))
-    out = [{"target": target(t), "id": t["id"], "expect": t.get("since") and pace.turn(t, home(t), target(t)), "project": home(t), "aid": who(t), "cmd": clean(t.get("cmd") or "", 160), "asked": t.get("asked"), "since": t.get("since")} for t in line]
+    out = [{"target": target(t), "id": t["id"], "expect": t.get("since") and pace.turn(t, home(t), target(t)), "project": home(t), "aid": who(t), "cmd": clean(t.get("cmd") or "", 160), "asked": t.get("asked"), "since": t.get("since"), "moves": bool(t.get("moves")) and not t.get("since")} for t in line]
     both = lambda p: ["ios", "android"] if p["rel"] == "all" else [p["rel"]]
     out += [{"target": both(p), "expect": pace.of(p["project"], both(p)), "id": "p%d" % p["pid"], "project": p["project"], "aid": p["agent"], "cmd": p["label"], "asked": p["start"], "since": p["start"], "loose": True} for p in procs]
-    return sorted(out, key=lambda t: (not t["since"], t["asked"] or 0))
+    return sorted(out, key=lambda t: (0, t["asked"] or 0) if t["since"] else (1, 0))  # els que esperen ja venen en ordre
 
 def dump(x): return json.dumps(x, ensure_ascii=False, separators=(",", ":"))
 

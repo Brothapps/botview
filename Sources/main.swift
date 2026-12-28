@@ -296,6 +296,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
+        turns(["refresh"])
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "agents")
         config.userContentController.addUserScript(WKUserScript(source: "window.LANG='\(language)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -403,6 +404,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         case "restart": collector.start()
         case let s? where s.hasPrefix("focus:"): // la pàgina només diu quin agent; la pestanya surt de les dades del recol·lector
             if let t = agents.first(where: { $0.id == s.dropFirst(6) })?.term { Focus.go(t) }
+        case let s? where s.hasPrefix("order:"): // la cua de builds, tal com ha quedat en arrossegar
+            turns(["order"] + s.dropFirst(6).split(separator: ",").map(String.init))
         default: break
         }
     }
@@ -489,15 +492,18 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             a.addButton(withTitle: L("Activa-ho")); a.addButton(withTitle: L("Ara no")); NSApp.activate()
             guard a.runModal() == .alertFirstButtonReturn else { return }
         }
-        let p = Process(), err = Pipe()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-        p.arguments = [Bundle.main.resourcePath! + "/turns/turns.py", on ? "on" : "off"]
-        p.standardError = err
-        p.terminationHandler = { _ in
-            let said = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        turns([on ? "on" : "off"]) { said in
             guard !said.isEmpty else { return }
             DispatchQueue.main.async { let e = NSAlert(); e.messageText = L("Alguna eina no s'ha pogut canviar"); e.informativeText = said; NSApp.activate(); e.runModal() }
         }
+    }
+
+    private func turns(_ arguments: [String], done: ((String) -> Void)? = nil) {
+        let p = Process(), err = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        p.arguments = [Bundle.main.resourcePath! + "/turns/turns.py"] + arguments
+        p.standardError = err
+        p.terminationHandler = { _ in done?(String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)) }
         try? p.run()
     }
 

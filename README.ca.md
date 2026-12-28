@@ -73,7 +73,7 @@ Si uns quants agents comparteixen telèfons de debò, Botview pot mostrar qui t�
 
 ## Torns per compilar
 
-Si uns quants agents compilen alhora, el Mac s'ofega. `turns.py` els fa fer cua: una compilació sempre tira endavant, i una segona s'hi afegeix només si el Mac té marge. Botview mostra qui compila, qui s'espera i per a quina plataforma, amb una barra de progrés. El progrés és aproximat: surt del que van trigar les compilacions d'abans.
+Si uns quants agents compilen alhora, el Mac s'ofega. `turns.py` els fa fer cua: una compilació sempre tira endavant, i una segona s'hi afegeix només si el Mac té marge. Botview mostra qui compila, qui s'espera i per a quina plataforma, amb una barra de progrés. Arrossega les que s'esperen per canviar-ne l'ordre. El progrés és aproximat: surt del que van trigar les compilacions d'abans.
 
 - A mà: `python3 turns.py run -- ./gradlew assembleRelease`. El torn s'acaba sol, encara que la compilació peti.
 - Tot sol: activa **Compila per torns** a la icona de la barra de menús, o fes `python3 turns.py on`. Afegeix un hook a Claude Code, Codex, Gemini, Copilot i opencode, els que tinguis, i `off` el treu. A Codex l'acceptes un cop amb `/hooks`. Cursor, Aider i la resta necessiten l'ordre de dalt.
