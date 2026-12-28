@@ -45,7 +45,7 @@ No surt res teu del Mac. L'única connexió: un cop al dia pregunta a GitHub si 
 
 Les contrasenyes i claus que reconeix es tapen, però el mapa mostra text de les teves converses. Vigila amb les captures.
 
-Desa la llista de publicacions a `~/Library/Application Support/Botview`.
+Desa la llista de publicacions i un registre curt d'errors a `~/Library/Application Support/Botview`.
 
 ## Instal·lar
 

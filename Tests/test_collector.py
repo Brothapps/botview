@@ -1,5 +1,6 @@
 import os, sys
-import json, os, tempfile, unittest
+import contextlib, io, json, os, subprocess, tempfile, unittest
+from unittest import mock
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import collector as c
@@ -154,5 +155,31 @@ class ProjectIcons(unittest.TestCase):
     def test_private_folders(self):
         """No es mira on macOS demanaria permís."""
         for x in ("/Documents/joc", "/Desktop/joc", "/Library/joc"): self.assertIsNone(c.icon_root("joc", c.HOME + x))
+
+class Stream(unittest.TestCase):
+    """Un Mac encallat fa que ps trigui massa: aquella foto es perd, però el recol·lector continua."""
+    def test_slow_ps(self):
+        class Stop(Exception): pass
+        calls, waits = [], []
+        def ps(*a, **k):
+            calls.append(1)
+            if len(calls) == 1: raise subprocess.TimeoutExpired("ps", 10)
+            return real(*a, **k)
+        def wait(s):
+            waits.append(s)
+            if len(waits) == 2: raise Stop
+        class Small:
+            def snapshot(self): return {"at": len(c.read_ps())}
+        real, out, err = subprocess.run, io.StringIO(), io.StringIO()
+        with mock.patch.object(c.subprocess, "run", ps), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), self.assertRaises(Stop): c.stream(Small(), wait)
+        self.assertEqual(len(out.getvalue().splitlines()), 1); self.assertGreater(json.loads(out.getvalue())["at"], 0)
+        self.assertIn("TimeoutExpired", err.getvalue()); self.assertEqual(waits, [c.TICK] * 2)
+    def test_closed_app(self):
+        """Si l'app ja no hi és, no s'hi ha de quedar."""
+        class Small:
+            def snapshot(self): return {}
+        class Gone(io.StringIO):
+            def write(self, s): raise BrokenPipeError
+        with contextlib.redirect_stdout(Gone()), self.assertRaises(BrokenPipeError): c.stream(Small(), lambda s: None)
 
 if __name__ == "__main__": unittest.main()

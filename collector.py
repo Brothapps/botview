@@ -1009,14 +1009,24 @@ def build_turns(agents, line, procs, going, pace):
 
 def dump(x): return json.dumps(x, ensure_ascii=False, separators=(",", ":"))
 
+def attempt(c):
+    """Una foto en JSON, o None si aquest cop ha fallat (amb el Mac encallat, ps pot trigar massa). La següent ja anirà bé."""
+    try: return dump(c.snapshot())
+    except Exception as e: print("%s %s: %s" % (time.strftime("%F %T"), type(e).__name__, str(e)[:300]), file=sys.stderr, flush=True)
+
+def stream(c, wait=time.sleep):
+    while True:
+        s = attempt(c)
+        if s: print(s, flush=True)
+        wait(TICK)
+
 def serve():
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     box, cond = {"s": None}, threading.Condition()
     def loop():
         c = Collector()
         while True:
-            try: s = dump(c.snapshot())
-            except Exception as e: print("error:", e, file=sys.stderr); s = None
+            s = attempt(c)
             if s:
                 with cond: box["s"] = s; cond.notify_all()
             time.sleep(TICK)
@@ -1048,8 +1058,6 @@ if __name__ == "__main__":
     if "BOTVIEW_LANG" not in os.environ: LANG = mac_language()
     if mode == "--once": print(dump(Collector().snapshot()))
     elif mode == "--stream":
-        c = Collector()
-        try:
-            while True: print(dump(c.snapshot()), flush=True); time.sleep(TICK)
+        try: stream(Collector())
         except (BrokenPipeError, KeyboardInterrupt): os._exit(0)
     else: serve()

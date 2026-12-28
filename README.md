@@ -45,7 +45,7 @@ Nothing about you leaves your Mac. The only connection: once a day it asks GitHu
 
 Passwords and keys it recognises are masked, but the map does show text from your conversations. Be careful with screenshots.
 
-It stores the list of releases in `~/Library/Application Support/Botview`.
+It stores the list of releases and a short error log in `~/Library/Application Support/Botview`.
 
 ## Install
 

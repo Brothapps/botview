@@ -83,15 +83,30 @@ private final class MenuOverview: NSView {
     }
 }
 
-/// Executa el recol·lector i entrega cada línia de JSON.
+/// Executa el recol·lector i entrega cada línia de JSON. Si cau o es queda mut, el torna a engegar.
 final class Collector {
     var onLine: ((Data) -> Void)?
     var onStop: ((String) -> Void)?
     private var process: Process?
     private var buffer = Data()
+    private var errors = Data()
+    private var failures = 0
+    private var retry: DispatchWorkItem?
+    private var watch: Timer?
+    /// Temps de Mac despert: mentre dorm no compta com a silenci.
+    private var heard = ProcessInfo.processInfo.systemUptime
+    private static let silence: TimeInterval = 90
+    private static let log = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Botview/collector.log")
 
     func start() {
         stop()
+        heard = ProcessInfo.processInfo.systemUptime
+        watch = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            guard let self, self.process != nil else { return }
+            // cada cop amb més paciència: amb el Mac molt carregat, la primera foto pot trigar
+            let quiet = ProcessInfo.processInfo.systemUptime - self.heard
+            if quiet > Self.silence * Double(min(self.failures, 4) + 1) { self.failed("no data for \(Int(quiet)) s") }
+        }
         let p = Process(), out = Pipe(), err = Pipe()
         let folder = Bundle.main.resourceURL!.appendingPathComponent("collector")
         p.executableURL = folder.appendingPathComponent("collector")
@@ -105,23 +120,55 @@ final class Collector {
             if d.isEmpty { h.readabilityHandler = nil; return }
             DispatchQueue.main.async { if self?.process === p { self?.receive(d) } }
         }
-        p.terminationHandler = { [weak self] p in
-            let text = String(decoding: err.fileHandleForReading.availableData.suffix(300), as: UTF8.self)
+        // s'ha d'anar buidant: si s'omplís, el recol·lector es quedaria encallat escrivint-hi
+        err.fileHandleForReading.readabilityHandler = { [weak self] h in
+            let d = h.availableData
+            if d.isEmpty { h.readabilityHandler = nil; return }
             DispatchQueue.main.async {
-                guard self?.process === p else { return }
-                self?.process = nil
-                self?.onStop?(text)
+                Self.note(d)
+                if let self, self.process === p { self.heard = ProcessInfo.processInfo.systemUptime; self.errors = Data((self.errors + d).suffix(300)) }
+            }
+        }
+        p.terminationHandler = { [weak self] p in
+            // un moment, perquè arribi l'últim que ha dit
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                guard let self, self.process === p else { return }
+                self.failed("collector ended (\(p.terminationStatus))")
             }
         }
         process = p
-        do { try p.run() } catch { process = nil; onStop?(error.localizedDescription) }
+        do { try p.run() } catch { failed(error.localizedDescription) }
     }
 
     func stop() {
         let p = process
         process = nil
+        retry?.cancel(); retry = nil
+        watch?.invalidate(); watch = nil
         buffer.removeAll()
+        errors.removeAll()
         if p?.isRunning == true { p?.terminate() }
+    }
+
+    /// Ho torna a provar al cap d'1, 2, 4… segons, fins a un minut. Només avisa si no se'n surt al tercer cop.
+    private func failed(_ why: String) {
+        let said = String(decoding: errors, as: UTF8.self)
+        Self.note(Data("\(Date().formatted(.iso8601)) \(why)\n".utf8))
+        if let p = process, p.isRunning { kill(p.processIdentifier, SIGKILL) } // si s'ha quedat mut, potser tampoc no escolta
+        stop()
+        failures += 1
+        if failures >= 3 { onStop?(said.isEmpty ? why : said) }
+        let again = DispatchWorkItem { [weak self] in self?.start() }
+        retry = again
+        DispatchQueue.main.asyncAfter(deadline: .now() + min(60, pow(2, Double(min(failures, 7) - 1))), execute: again)
+    }
+
+    /// Registre d'errors, curt: quan passa de 200 kB només en queda el final.
+    private static func note(_ d: Data) {
+        try? FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var all = (try? Data(contentsOf: log)) ?? Data()
+        all.append(d)
+        try? Data(all.count > 200_000 ? all.suffix(100_000) : all).write(to: log, options: .atomic)
     }
 
     private func receive(_ d: Data) {
@@ -130,7 +177,7 @@ final class Collector {
         guard let end = buffer.lastIndex(of: 10) else { return }
         let lines = buffer[..<end].split(separator: 10)
         buffer = Data(buffer[buffer.index(after: end)...])
-        if let last = lines.last { onLine?(Data(last)) }
+        if let last = lines.last { failures = 0; heard = ProcessInfo.processInfo.systemUptime; onLine?(Data(last)) }
     }
 }
 
