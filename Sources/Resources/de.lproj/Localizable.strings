@@ -44,3 +44,8 @@
 "Vols sortir de Botview?" = "Möchtest du Botview beenden?";
 "Si només tanques la finestra, Botview continua a la barra de menús." = "Wenn du nur das Fenster schließt, bleibt Botview in der Menüleiste.";
 "Cancel·la" = "Abbrechen";
+"Vols aturar aquest procés?" = "Möchtest du diesen Prozess stoppen?";
+"Vols aturar «%@»?" = "Möchtest du „%@“ stoppen?";
+"Es perd el que portava fet. Si estava publicant, la publicació pot quedar a mitges." = "Der Fortschritt geht verloren. Eine laufende Veröffentlichung kann unvollständig bleiben.";
+"Atura" = "Stoppen";
+"No s'ha pogut aturar" = "Konnte nicht gestoppt werden";

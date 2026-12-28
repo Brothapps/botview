@@ -44,3 +44,8 @@
 "Vols sortir de Botview?" = "Botviewを終了しますか？";
 "Si només tanques la finestra, Botview continua a la barra de menús." = "ウインドウを閉じるだけなら、Botviewはメニューバーに残ります。";
 "Cancel·la" = "キャンセル";
+"Vols aturar aquest procés?" = "このプロセスを停止しますか？";
+"Vols aturar «%@»?" = "「%@」を停止しますか？";
+"Es perd el que portava fet. Si estava publicant, la publicació pot quedar a mitges." = "進行中の作業は失われます。公開中だった場合、途中で止まることがあります。";
+"Atura" = "停止";
+"No s'ha pogut aturar" = "停止できませんでした";

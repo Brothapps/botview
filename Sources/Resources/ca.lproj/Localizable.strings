@@ -44,3 +44,8 @@
 "Vols sortir de Botview?" = "Vols sortir de Botview?";
 "Si només tanques la finestra, Botview continua a la barra de menús." = "Si només tanques la finestra, Botview continua a la barra de menús.";
 "Cancel·la" = "Cancel·la";
+"Vols aturar aquest procés?" = "Vols aturar aquest procés?";
+"Vols aturar «%@»?" = "Vols aturar «%@»?";
+"Es perd el que portava fet. Si estava publicant, la publicació pot quedar a mitges." = "Es perd el que portava fet. Si estava publicant, la publicació pot quedar a mitges.";
+"Atura" = "Atura";
+"No s'ha pogut aturar" = "No s'ha pogut aturar";

@@ -38,6 +38,25 @@ class Queue(unittest.TestCase):
         self.assertEqual([x["id"] for x in t.arrange([w("a", since=1, moves=True), w("b", moves=True), w("old"), w("c", moves=True), w("d", moves=True)])], ["a", "d", "old", "b", "c"])
         with open(t.DIR + "/.order", "w") as f: f.write("broken")
         self.assertEqual(len(t.arrange([w("a"), w("b")])), 2)
+    def test_stop(self):
+        """Aturar un torn en marxa s'emporta tot el que ha obert, encara que s'hi resisteixi, i l'script no continua."""
+        pids = self.d.name + "/pids"
+        a = subprocess.Popen([sys.executable, T, "run", "--", "/bin/bash", "-c", "python3 -c 'import os;open(\"%s\",\"a\").write(str(os.getpid())+chr(10));import signal;signal.signal(15,signal.SIG_IGN);import time;time.sleep(300)' & sleep 300; echo segueix >> %s" % (pids, self.log)], env=self.env, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        self.assertTrue(self.until(lambda: os.path.exists(pids) and open(pids).read().strip())); kid = int(open(pids).read())
+        b = subprocess.Popen([sys.executable, T, "run", "--", "/bin/bash", "-c", "echo b >> " + self.log], env=self.env, stderr=subprocess.PIPE, text=True); c = self.go("echo c >> " + self.log); self.assertTrue(self.until(lambda: len(t.tickets()) == 3))
+        ids = [x["id"] for x in t.tickets()]; halt = lambda i: subprocess.run([sys.executable, T, "stop", i], env=self.env, timeout=30).returncode
+        first = {x["pid"]: x["id"] for x in t.tickets()}; self.assertEqual(halt(first[b.pid]), 0); self.assertEqual(b.wait(10), 143); self.assertIn("by hand", b.stderr.read()); self.assertIsNone(a.poll())  # la que s'espera
+        self.assertEqual(halt(first[a.pid]), 0); a.wait(10); self.assertIn("by hand", a.stderr.read()); self.assertRaises(ProcessLookupError, os.kill, kid, 0)
+        self.assertEqual(c.wait(60), 0); self.assertEqual(open(self.log).read().split(), ["c"]); self.assertEqual(halt(ids[0]), 0); self.assertEqual([n for n in os.listdir(t.DIR) if "stopped" in n], [])
+    def test_stop_only_what_is_shown(self):
+        p = subprocess.Popen(["/bin/sleep", "60"]); now = int(time.time())
+        try:
+            self.assertEqual(t.stop("x%d-%d" % (p.pid, now)), 0); self.assertIsNone(p.poll())  # no és de cap mena coneguda
+            import collector as c; old, c.process_kind = c.process_kind, lambda s: ("prova", None)
+            try: self.assertEqual(t.stop("x%d-%d" % (p.pid, now - 500)), 0); self.assertIsNone(p.poll()); self.assertEqual(t.stop("x%d-%d" % (p.pid, now)), 0); self.assertEqual(p.wait(5), -15)  # un número reutilitzat no es toca
+            finally: c.process_kind = old
+            for s in ("", "x1-0", "1", "../x", "x-1"): self.assertEqual(t.stop(s), 0)
+        finally: p.poll() is None and p.kill()
     def test_two_queues(self):
         """Una OTA no s'espera darrere d'una build, però sí darrere d'una altra OTA."""
         bin = self.d.name + "/eas"  # un «eas» de mentida, que només apunta què li demanen

@@ -4,6 +4,7 @@
     turns.py run -- ./gradlew assembleRelease      waits for its turn, runs it, and returns its exit code
     turns.py list                                  who is running and who is waiting, in each queue
     turns.py order ID ID…                          changes who goes next among those waiting (what dragging does in Botview)
+    turns.py stop ID                               stops a turn, waiting or running, with everything it started (Botview asks first)
     turns.py on | off                              makes Claude Code, Codex, Gemini, Copilot and opencode send their builds here
     turns.py hook                                  what those tools call before each command (through turns-hook.sh, which is faster)
 
@@ -105,6 +106,54 @@ class Turn:
         except OSError: pass
         self.file.close()
 
+def table():
+    """pid: (parent, when it started). macOS reuses numbers; the pair does not repeat."""
+    out = subprocess.run(["/bin/ps", "-axo", "pid=,ppid=,stat=,lstart="], capture_output=True, text=True, env={"LC_ALL": "C"}, timeout=10).stdout
+    return {int(a): (int(b), when.strip()) for a, b, st, when in (l.split(None, 3) for l in out.splitlines() if len(l.split(None, 3)) == 4) if st[0] != "Z"}  # the ones that have ended do not count
+
+def tree(pid, all_):
+    """A process and everything below it, parents first, so no script goes on to its next step."""
+    out = [pid] if pid in all_ else []
+    for p in out: out += [k for k, (up, _) in all_.items() if up == p and k not in out]
+    return [p for p in out if p > 1 and p != os.getpid()]
+
+def halt(pid, patience=5):
+    """Asks the whole tree to end, and after a while forces what is left. True when nothing is left."""
+    first = table(); mine = {p: first[p][1] for p in tree(pid, first)}
+    def send(p, n):
+        try: os.kill(p, n)
+        except OSError: pass
+    def left():
+        now = table(); there = [p for p, s in mine.items() if p in now and now[p][1] == s]
+        for p in there:
+            for k in tree(p, now): mine.setdefault(k, now[k][1])  # born in the meantime
+        return [p for p, s in mine.items() if p in now and now[p][1] == s]
+    for p in mine: send(p, signal.SIGTERM)
+    end = time.time() + patience
+    while left() and time.time() < end: time.sleep(0.2)
+    for p in left(): send(p, signal.SIGKILL)
+    end = time.time() + 2
+    while left() and time.time() < end: time.sleep(0.1)
+    return not left()
+
+def stop(what):
+    """A turn by its id, or a process that Botview shows, as «x<pid>-<start>». Anything else is left alone."""
+    m = re.fullmatch(r"x(\d+)-(\d+)", what)
+    if m:
+        import collector as c
+        r = c.read_ps().get(int(m[1]))
+        if not r or abs(time.time() - r["age"] - int(m[2])) > 20 or not c.process_kind(r["c"]): return 0  # already gone, or its number belongs to another one
+        return 0 if halt(int(m[1])) else 1
+    t = next((t for t in tickets() if t["id"] == what), None)
+    if not t: return 0
+    note = os.path.join(DIR, ".stopped-" + t["id"])
+    try: open(note, "w").close()
+    except OSError: pass
+    try: return 0 if halt(t["pid"]) else 1
+    finally:
+        try: os.unlink(note)
+        except OSError: pass
+
 def remember(what):
     """How long each build that went well took. Botview uses it to guess how far the next one is."""
     path = os.path.join(DIR, ".done")
@@ -133,6 +182,7 @@ def run(args, sid=None):
     try: turn = Turn(cmd=text[:300], cwd=os.getcwd(), sid=sid, target=what, lane=lane_for(what))
     except OSError as e: print("No turn could be asked for (%s), so it builds now." % e, file=sys.stderr); calm(); os.execvp(args[0], args)
     def stop(n, _):
+        if os.path.exists(os.path.join(DIR, ".stopped-" + turn.id)): print("Somebody stopped this by hand in Botview. Do not run it again unless they ask you to.", file=sys.stderr, flush=True)
         if child: child.send_signal(n)
         else: turn.end(); os._exit(128 + n)
     for n in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(n, stop)
@@ -303,6 +353,8 @@ if __name__ == "__main__":
     elif mode == "list":
         for t in tickets(): print("%-6s  %-8s %5d min  %s  %s" % (lane(t), "running" if t.get("since") else "waiting", (time.time() - (t.get("since") or t["asked"])) / 60, os.path.basename(t["cwd"]), t["cmd"][:90]))
     elif mode == "order": sys.exit(order(a[1:]))
+    elif mode == "stop" and len(a) == 2:
+        if stop(a[1]): print("It could not be stopped.", file=sys.stderr); sys.exit(1)
     elif mode == "refresh":  # Botview calls it when it opens, so a new version also updates the copy
         if os.path.exists(os.path.join(TOOLS, "turns-hook.sh")): install()
     elif mode in ("on", "off"): print(", ".join(switch(mode == "on")))

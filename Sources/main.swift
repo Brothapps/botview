@@ -11,6 +11,12 @@ let language = Bundle.main.preferredLocalizations.first ?? "en"
 struct Agent: Decodable { let id: String; let tool: String; let name: String; let project: String?; let status: String; let term: Tab? }
 struct Tab: Decodable { let tty: String; let app: String }
 struct Snapshot: Decodable { let agents: [Agent] }
+/// El que es pot aturar des del mapa: torns de la cua i processos.
+struct Running: Decodable {
+    struct One: Decodable { let stop: String?; let project: String?; let target: [String]?; let cmd: String?; let label: String? }
+    let turns: [One]?; let processes: [One]?
+    func find(_ id: String) -> One? { ((turns ?? []) + (processes ?? [])).first { $0.stop == id } }
+}
 
 /// The same symbols identify each branch in the overview and in the native menu.
 private struct AgentGroup {
@@ -406,6 +412,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             if let t = agents.first(where: { $0.id == s.dropFirst(6) })?.term { Focus.go(t) }
         case let s? where s.hasPrefix("order:"): // la cua de builds, tal com ha quedat en arrossegar
             turns(["order"] + s.dropFirst(6).split(separator: ",").map(String.init))
+        case let s? where s.hasPrefix("stop:"): askStop(String(s.dropFirst(5)))
         default: break
         }
     }
@@ -495,6 +502,24 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         turns([on ? "on" : "off"]) { said in
             guard !said.isEmpty else { return }
             DispatchQueue.main.async { let e = NSAlert(); e.messageText = L("Alguna eina no s'ha pogut canviar"); e.informativeText = said; NSApp.activate(); e.runModal() }
+        }
+    }
+
+    /// Només s'atura el que surt a les dades del recol·lector, i després de preguntar-ho.
+    private func askStop(_ id: String) {
+        guard NSApp.modalWindow == nil, let d = last?.data(using: .utf8), let x = (try? JSONDecoder().decode(Running.self, from: d))?.find(id) else { return }
+        let names = ["ios": "iOS", "android": "Android", "mac": "Mac", "web": "Web", "ota": "OTA", "github": "GitHub"]
+        let kind = x.label ?? (x.target ?? []).compactMap { names[$0] }.joined(separator: " + ")
+        let a = NSAlert(), name = [x.project ?? "", kind].filter { !$0.isEmpty }.joined(separator: ", ")
+        a.messageText = name.isEmpty ? L("Vols aturar aquest procés?") : L("Vols aturar «\(name)»?")
+        a.informativeText = L("Es perd el que portava fet. Si estava publicant, la publicació pot quedar a mitges.") + (x.cmd.map { "\n\n" + $0 } ?? "")
+        a.addButton(withTitle: L("Atura")).hasDestructiveAction = true
+        a.addButton(withTitle: L("Cancel·la"))
+        NSApp.activate()
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        turns(["stop", id]) { said in
+            guard !said.isEmpty else { return }
+            DispatchQueue.main.async { let e = NSAlert(); e.messageText = L("No s'ha pogut aturar"); e.informativeText = said; NSApp.activate(); e.runModal() }
         }
     }
 

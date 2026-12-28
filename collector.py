@@ -841,7 +841,8 @@ class Collector:
             if nested: continue
             loose = bool(k[1]) and k[1][0] == "build" and not (seen | {pid}) & queued and not (re.search(r"\beas(?:-cli\S*)?\s+build\b", r["c"]) and "--local" not in r["c"])
             proj = project_in(r["c"]) or project_of.get((owner or "")[:8]) or (project_of_dir(cwd_of(pid)) if k[1] else None)
-            procs.append({"pid": pid, "label": k[0], "project": proj, "agent": owner and owner[:8], "start": round((now - r["age"]) / 10) * 10,
+            turn = next((t["id"] for t in line if t["pid"] in seen | {pid}), None)
+            procs.append({"stop": turn or "x%d-%d" % (pid, round((now - r["age"]) / 10) * 10), "pid": pid, "label": k[0], "project": proj, "agent": owner and owner[:8], "start": round((now - r["age"]) / 10) * 10,
                           "cpu": round(r["cpu"] / 5) * 5, "mb": round(r["mb"] / 50) * 50, "rel": k[1]})
             if loose: loose_ones.append(procs[-1] | {"rel": k[1][1]})
 
@@ -1001,9 +1002,9 @@ def build_turns(agents, line, procs, going, pace):
             except Exception: _targets[t["id"]] = []
         return _targets[t["id"]]
     home = lambda t: project_of.get(who(t)) or project_of_dir(t.get("cwd"))
-    out = [{"lane": turns.lane(t), "target": target(t), "id": t["id"], "expect": t.get("since") and pace.turn(t, home(t), target(t)), "project": home(t), "aid": who(t), "cmd": clean(t.get("cmd") or "", 160), "asked": t.get("asked"), "since": t.get("since"), "moves": bool(t.get("moves")) and not t.get("since")} for t in line]
+    out = [{"stop": t["id"], "lane": turns.lane(t), "target": target(t), "id": t["id"], "expect": t.get("since") and pace.turn(t, home(t), target(t)), "project": home(t), "aid": who(t), "cmd": clean(t.get("cmd") or "", 160), "asked": t.get("asked"), "since": t.get("since"), "moves": bool(t.get("moves")) and not t.get("since")} for t in line]
     both = lambda p: ["ios", "android"] if p["rel"] == "all" else [p["rel"]]
-    out += [{"lane": "build", "target": both(p), "expect": pace.of(p["project"], both(p)), "id": "p%d" % p["pid"], "project": p["project"], "aid": p["agent"], "cmd": p["label"], "asked": p["start"], "since": p["start"], "loose": True} for p in procs]
+    out += [{"stop": p["stop"], "lane": "build", "target": both(p), "expect": pace.of(p["project"], both(p)), "id": "p%d" % p["pid"], "project": p["project"], "aid": p["agent"], "cmd": p["label"], "asked": p["start"], "since": p["start"], "loose": True} for p in procs]
     return sorted(out, key=lambda t: (0, t["asked"] or 0) if t["since"] else (1, 0))  # els que esperen ja venen en ordre
 
 def dump(x): return json.dumps(x, ensure_ascii=False, separators=(",", ":"))
